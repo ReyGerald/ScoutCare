@@ -83,57 +83,59 @@ const DEFAULT_TODOS = [
 const DEFAULT_STATE = {
   currentUser: {
     id: 'scout-1',
-    name: 'Juan dela Cruz',
-    username: 'juandelacruz_bsp',
-    email: 'juan.delacruz@scoutph.org',
-    phone: '09171234567',
+    name: 'Rey Gerald Timaan',
+    username: 'timaanrg_bsp',
+    email: 'timaanrg@scoutph.org',
+    phone: '09957749782',
     role: 'scout', // 'scout' | 'guardian' | 'leader'
-    troop: 'Troop 101-BSP, Quezon City Council',
+    troop: 'Troop 101-BSP, Tagbilaran City Council',
     patrol: 'Kalayaan Patrol',
-    rank: 'Second Class Scout',
+    rank: 'Scout Candidate',
     guardianId: 'guardian-1',
-    guardianName: 'Maria dela Cruz',
-    guardianPhone: '09171234567',
+    guardianName: 'Mary Grace Timaan',
+    guardianPhone: '09655433',
     guardianPin: '2468',
-    emergencyContactPhone: '09171234567',
+    emergencyContactPhone: '09655433',
     medOfficerName: 'Dr. Elena Reyes (Camp Medical Officer)',
     allergies: 'Sulfa drugs, Shellfish',
-    medicalConditions: 'Mild Exercise-Induced Asthma (carries Salbutamol inhaler)',
+    medicalConditions: 'Mild Asthma, carries rescue inhaler',
     bloodType: 'B+',
     avatar: '⚜️'
   },
   users: [
     {
       id: 'scout-1',
-      name: 'Juan dela Cruz',
-      username: 'juandelacruz_bsp',
-      email: 'juan.delacruz@scoutph.org',
-      phone: '09171234567',
+      name: 'Rey Gerald Timaan',
+      username: 'timaanrg_bsp',
+      email: 'timaanrg@scoutph.org',
+      phone: '09957749782',
       role: 'scout',
-      troop: 'Troop 101-BSP, Quezon City Council',
+      troop: 'Troop 101-BSP, Tagbilaran City Council',
       patrol: 'Kalayaan Patrol',
-      rank: 'Second Class Scout',
+      rank: 'Scout Candidate',
       guardianId: 'guardian-1',
-      guardianName: 'Maria dela Cruz',
-      guardianPhone: '09171234567',
+      guardianName: 'Mary Grace Timaan',
+      guardianPhone: '09655433',
       guardianPin: '2468',
-      emergencyContactPhone: '09171234567',
+      emergencyContactPhone: '09655433',
       medOfficerName: 'Dr. Elena Reyes (Camp Medical Officer)',
       allergies: 'Sulfa drugs, Shellfish',
-      medicalConditions: 'Mild Exercise-Induced Asthma (carries Salbutamol inhaler)',
+      medicalConditions: 'Mild Asthma, carries rescue inhaler',
       bloodType: 'B+',
       avatar: '⚜️'
     },
     {
       id: 'guardian-1',
-      name: 'Maria dela Cruz',
-      username: 'mariadelacruz',
-      email: 'maria.delacruz@gmail.com',
-      phone: '09171234567',
+      name: 'Mary Grace Timaan',
+      username: 'marygracetimaan',
+      email: 'mgtimaan@gmail.com',
+      phone: '09655433',
       role: 'guardian',
       troop: 'Troop 101-BSP Parents Committee',
       patrol: 'Parent / Legal Guardian',
       rank: 'Authorized Caregiver',
+      allergies: '',
+      bloodType: '',
       guardianCode: 'BSP-1014',
       guardianPin: '2468',
       linkedScouts: ['scout-1'],
@@ -141,12 +143,12 @@ const DEFAULT_STATE = {
     },
     {
       id: 'leader-1',
-      name: 'Kuya Roel Santos',
-      username: 'kuyaroel_sm',
-      email: 'roel.santos@scoutph.org',
+      name: 'Rochel Agad',
+      username: 'rochelagad_sm',
+      email: 'rochel.agad@scoutph.org',
       phone: '09281234567',
       role: 'leader',
-      troop: 'Troop 101-BSP, Quezon City Council',
+      troop: 'Troop 101-BSP, Jagna Bohol Council',
       patrol: 'Troop Committee',
       rank: 'Senior Scoutmaster',
       leaderPin: '1936', // BSP Chartered 1936
@@ -705,7 +707,7 @@ const DEFAULT_STATE = {
       maxDailyDose: 'Max 8 puffs in 24 hours unless directed by ER physician',
       minHoursBetweenDoses: '4 hours minimum between routine puffs',
       storageWarning: 'Keep below 30°C; do not leave in direct sun or hot tent.',
-      notes: 'Self-carry authorized by Maria dela Cruz & Dr. Reyes. Stored in front pocket of daypack.'
+      notes: 'Self-carry authorized by Mary Grace Timaan & Dr. Reyes. Stored in front pocket of daypack.'
     },
     {
       id: 'med-ph-2',
@@ -725,7 +727,7 @@ const DEFAULT_STATE = {
       maxDailyDose: '1 tablet (10mg) per 24 hours — NEVER take two!',
       minHoursBetweenDoses: '24 hours',
       storageWarning: 'Store in cool dry medical locker.',
-      notes: 'Supervised by Kuya Roel / Camp Medical Officer.'
+      notes: 'Supervised by Rochel Agad / Camp Medical Officer.'
     },
     {
       id: 'med-ph-3',
@@ -745,7 +747,7 @@ const DEFAULT_STATE = {
       maxDailyDose: '3 capsules (1,500mg) per 24 hours',
       minHoursBetweenDoses: '8 hours',
       storageWarning: 'Keep away from heat & humidity. Never share prescribed antibiotics.',
-      notes: 'Personal doctor prescription for Juan only — NOT a troop shared supply.'
+      notes: 'Personal doctor prescription for Rey Gerald Timaan only — NOT a troop shared supply.'
     }
   ],
   doseLogs: [
@@ -800,8 +802,8 @@ const DEFAULT_STATE = {
   incidentReports: [
     {
       id: 'inc-ph-1',
-      scoutName: 'Juan dela Cruz',
-      leaderName: 'Kuya Roel Santos (Scoutmaster)',
+      scoutName: 'Rey Gerald Timaan',
+      leaderName: 'Rochel Agad (Senior Scoutmaster)',
       incidentDate: '2026-11-14 14:20',
       location: 'Tanay Trail — River Crossing',
       incidentType: 'Minor Abrasion & Scrape',
@@ -840,14 +842,14 @@ const DEFAULT_STATE = {
   },
   patrolGear: [
     // Camping
-    { id: 'pg-tent', category: 'Camping', name: 'Dome Tent (4-Person Waterproof Flysheet)', quantity: 4, minStock: 4, unit: 'tents', assignedScout: 'Kalayaan Patrol', returnDate: '2026-12-08', borrowHistory: ['2026-11-14: Checked out to Juan dela Cruz (Returned clean)'] },
+    { id: 'pg-tent', category: 'Camping', name: 'Dome Tent (4-Person Waterproof Flysheet)', quantity: 4, minStock: 4, unit: 'tents', assignedScout: 'Kalayaan Patrol', returnDate: '2026-12-08', borrowHistory: ['2026-11-14: Checked out to Rey Gerald Timaan (Returned clean)'] },
     { id: 'pg-rope', category: 'Camping', name: 'Pioneering Manila & Nylon Rope (15m coils)', quantity: 5, minStock: 6, unit: 'coils', assignedScout: 'Marco Bautista', returnDate: '2026-12-08', borrowHistory: ['2026-11-20: Issued for knot-tying drill'] },
     { id: 'pg-sleep', category: 'Camping', name: 'Sleeping Bag / Thermal Camp Pad', quantity: 8, minStock: 8, unit: 'sets', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
-    { id: 'pg-lantern', category: 'Camping', name: 'Rechargeable LED Solar Camp Lantern', quantity: 2, minStock: 4, unit: 'pcs', assignedScout: 'Kuya Roel Santos', returnDate: '2026-12-08', borrowHistory: ['2026-11-10: Used in Tanay night drill'] },
+    { id: 'pg-lantern', category: 'Camping', name: 'Rechargeable LED Solar Camp Lantern', quantity: 2, minStock: 4, unit: 'pcs', assignedScout: 'Rochel Agad', returnDate: '2026-12-08', borrowHistory: ['2026-11-10: Used in night drill'] },
     { id: 'pg-cook', category: 'Camping', name: 'Patrol Mess & Camping Cooking Kit + Butane', quantity: 3, minStock: 3, unit: 'sets', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
     // Navigation
-    { id: 'pg-compass', category: 'Navigation', name: 'Baseplate Orienter Compass (Liquid-Filled)', quantity: 4, minStock: 6, unit: 'pcs', assignedScout: 'Juan dela Cruz', returnDate: '2026-12-07', borrowHistory: ['2026-11-18: Practice orienteering'] },
-    { id: 'pg-gps', category: 'Navigation', name: 'Handheld Trail GPS / Offline Topo Phone Mount', quantity: 2, minStock: 2, unit: 'units', assignedScout: 'Kuya Roel Santos', returnDate: '2026-12-08', borrowHistory: [] },
+    { id: 'pg-compass', category: 'Navigation', name: 'Baseplate Orienter Compass (Liquid-Filled)', quantity: 4, minStock: 6, unit: 'pcs', assignedScout: 'Rey Gerald Timaan', returnDate: '2026-12-07', borrowHistory: ['2026-11-18: Practice orienteering'] },
+    { id: 'pg-gps', category: 'Navigation', name: 'Handheld Trail GPS / Offline Topo Phone Mount', quantity: 2, minStock: 2, unit: 'units', assignedScout: 'Rochel Agad', returnDate: '2026-12-08', borrowHistory: [] },
     { id: 'pg-map', category: 'Navigation', name: 'Waterproof Visayas / Sierra Madre Topo Maps', quantity: 6, minStock: 6, unit: 'sheets', assignedScout: 'Kalayaan Patrol', returnDate: '2026-12-08', borrowHistory: [] },
     { id: 'pg-whistle', category: 'Navigation', name: 'Pealess Emergency Signal Whistle + Lanyard', quantity: 10, minStock: 12, unit: 'pcs', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
     // Food

@@ -36,12 +36,12 @@ const DashboardVM = {
         <button class="btn btn-sm btn-outline" onclick="App.openRoleModal()">Switch Role</button>
       </div>
 
-      <!-- Public Demo Mode Clarity Notice -->
+      <!-- Troop Roster & Local Save Notice -->
       <div class="glass-card demo-mode-notice" role="note">
-        <span>🧪</span>
+        <span>⚜️</span>
         <div>
-          <strong>Demo Mode — Sample Troop 101 Data</strong>
-          <small>Sample profiles: Juan dela Cruz, Maria dela Cruz • Leader PIN: <code>1936</code> (Stored locally offline).</small>
+          <strong>Troop 101-BSP • Tagbilaran & Jagna, Bohol</strong>
+          <small>Active Profiles: Rey Gerald Timaan (Scout), Mary Grace Timaan (Guardian), Rochel Agad (Leader) • Edits save locally on this browser.</small>
         </div>
       </div>
 
@@ -187,7 +187,7 @@ const DashboardVM = {
     return `
       <div class="glass-card">
         <h3>🛡️ Parent / Guardian Supervision</h3>
-        <p><strong>Supervised Scout:</strong> Juan dela Cruz (Troop 101-BSP)</p>
+        <p><strong>Supervised Scout:</strong> Rey Gerald Timaan (Troop 101-BSP, Tagbilaran City Council)</p>
         <p><strong>Medicine Adherence:</strong> ${adherence.adherenceRate}% (${adherence.taken} taken) • <strong>Kit:</strong> ${kitStats.readinessScore}%</p>
         <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-sm btn-primary" onclick="App.navigateTo('medicines')">Review Prescriptions 💊</button>
@@ -204,8 +204,8 @@ const DashboardVM = {
         <p class="text-muted"><small>🔒 Health Privacy Firewall Active: Individual prescriptions are hidden from leaders; only critical allergies and emergency contacts appear.</small></p>
         <div class="roster-cards-mobile" style="margin-top:8px;">
           <div class="history-card-row">
-            <strong>Juan dela Cruz</strong> — Kalayaan Patrol<br>
-            <small>Allergies: <span class="text-warning">Sulfa drugs, Shellfish</span> • Contact: 09171234567</small>
+            <strong>Rey Gerald Timaan</strong> — Kalayaan Patrol (Tagbilaran City Council)<br>
+            <small>Allergies: <span class="text-warning">Sulfa drugs, Shellfish</span> • Contact: 09957749782 (Guardian: 09655433)</small>
           </div>
           <div class="history-card-row">
             <strong>Marco Bautista</strong> — Kalayaan Patrol<br>

@@ -48,8 +48,8 @@ const EmergencyVM = {
 
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const tel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || ''));
-    const gPhone = user.guardianPhone || '09171234567';
-    const gName = user.guardianName || 'Guardian';
+    const gPhone = user.guardianPhone || '09655433';
+    const gName = user.guardianName || 'Mary Grace Timaan';
 
     container.innerHTML = `
       <div class="emergency-screen-banner">
@@ -103,8 +103,8 @@ const EmergencyVM = {
         <a href="tel:09281234567" class="sos-call-card sos-leader">
           <div class="call-icon">🧭</div>
           <div class="call-details">
-            <span class="call-number">Kuya Roel (SM)</span>
-            <span class="call-label">09281234567 (Troop 101-BSP)</span>
+            <span class="call-number">Rochel Agad (SM)</span>
+            <span class="call-label">Troop 101-BSP, Jagna Bohol Council</span>
           </div>
         </a>
       </div>

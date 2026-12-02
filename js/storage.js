@@ -1,6 +1,6 @@
 // ScoutCare PH — Storage Service Layer (LocalStorage Persistence)
 const StorageService = {
-  STORAGE_KEY: 'scoutcare_ph_state_v2',
+  STORAGE_KEY: 'scoutcare_ph_state_v3',
 
   load(defaultState) {
     try {

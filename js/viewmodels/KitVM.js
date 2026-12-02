@@ -333,7 +333,7 @@ const KitVM = {
             <p class="mb-2">Item: <strong>${esc(g.name)}</strong></p>
             <div class="form-group">
               <label class="form-label" for="gear-borrower">Assigned Scout / Patrol *</label>
-              <input type="text" id="gear-borrower" class="input-field" required value="Juan dela Cruz">
+              <input type="text" id="gear-borrower" class="input-field" required value="Rey Gerald Timaan">
             </div>
             <div class="form-group">
               <label class="form-label" for="gear-return">Expected Return Date *</label>

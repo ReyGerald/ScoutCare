@@ -75,6 +75,7 @@ const IncidentsVM = {
   },
 
   openNewReportModal() {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const user = window.scoutState.getState().currentUser;
     const now = new Date();
     const phNow = new Date(now.getTime() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
@@ -90,11 +91,11 @@ const IncidentsVM = {
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Scout Name *</label>
-                <input type="text" id="inc-scout" class="input-field" required value="Juan dela Cruz">
+                <input type="text" id="inc-scout" class="input-field" required value="Rey Gerald Timaan">
               </div>
               <div class="form-group">
                 <label class="form-label">Reporting Leader *</label>
-                <input type="text" id="inc-leader" class="input-field" required value="${user.role === 'leader' ? user.name : 'Kuya Roel Santos'}">
+                <input type="text" id="inc-leader" class="input-field" required value="${user.role === 'leader' ? esc(user.name) : 'Rochel Agad'}">
               </div>
             </div>
 

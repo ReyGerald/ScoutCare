@@ -108,7 +108,7 @@ const ProfileVM = {
           </div>
           <div class="ice-field">
             <span class="ice-lbl">🛡️ Parent / Guardian Contact</span>
-            <strong>${esc(user.guardianName || 'Maria dela Cruz')} • ${esc(user.guardianPhone || user.phone || '09171234567')}</strong>
+            <strong>${esc(user.guardianName || 'Mary Grace Timaan')} • ${esc(user.guardianPhone || user.phone || '09655433')}</strong>
           </div>
           <div class="ice-field">
             <span class="ice-lbl">🚑 Emergency / Medical Officer</span>
@@ -148,7 +148,7 @@ const ProfileVM = {
       `Blood Type: ${u.bloodType || 'Unknown'}`,
       `Allergies: ${u.allergies || 'None reported'}`,
       `Conditions: ${u.medicalConditions || 'None reported'}`,
-      `Parent/Guardian: ${u.guardianName || 'Guardian'} (${u.guardianPhone || u.phone || '09171234567'})`,
+      `Parent/Guardian: ${u.guardianName || 'Mary Grace Timaan'} (${u.guardianPhone || u.phone || '09655433'})`,
       `Emergency Hotlines (PH): 911 / Red Cross 143 / DOH 1555`
     ].join('\n');
 
@@ -176,10 +176,10 @@ const ProfileVM = {
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     return `
       <div class="glass-card demo-mode-notice" role="note">
-        <span>🧪</span>
+        <span>⚜️</span>
         <div>
-          <strong>Demo Profile • Sample Troop 101 Data</strong>
-          <small>Sample records loaded: Juan dela Cruz, Maria dela Cruz • Demo Leader PIN: <code>1936</code> (Saved locally on this browser).</small>
+          <strong>Troop 101-BSP Active Roster (Local Storage)</strong>
+          <small>Loaded Profiles: Rey Gerald Timaan (Scout), Mary Grace Timaan (Guardian), Rochel Agad (Leader) • Custom edits save locally in this browser.</small>
         </div>
       </div>
 
@@ -191,7 +191,7 @@ const ProfileVM = {
             <span class="role-badge-tag">${esc(user.role.toUpperCase())}</span>
             <span class="badge-tag">${esc(user.rank || 'Scout')}</span>
           </div>
-          <p class="text-muted">@${esc(user.username || 'scout_ph')} • ${esc(user.troop)}</p>
+          <p class="text-muted">@${esc(user.username || 'timaanrg_bsp')} • ${esc(user.troop)}</p>
         </div>
       </div>
 
@@ -208,7 +208,7 @@ const ProfileVM = {
           </div>
           <div class="detail-row">
             <span class="detail-label">Username</span>
-            <span class="detail-val">@${esc(user.username || 'juandelacruz_bsp')}</span>
+            <span class="detail-val">@${esc(user.username || 'timaanrg_bsp')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Email</span>
@@ -216,7 +216,7 @@ const ProfileVM = {
           </div>
           <div class="detail-row">
             <span class="detail-label">Phone (PH)</span>
-            <span class="detail-val">${esc(user.phone || '09171234567')}</span>
+            <span class="detail-val">${esc(user.phone || '09957749782')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Troop / Council</span>
