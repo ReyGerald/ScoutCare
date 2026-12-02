@@ -1,14 +1,16 @@
-const CACHE_NAME = 'scoutcare-ph-v4';
+const CACHE_NAME = 'scoutcare-ph-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './styles.css',
   './manifest.json',
   './js/sanitizer.js',
+  './js/qr.js',
   './js/storage.js',
   './js/i18n.js',
   './js/state.js',
   './js/data/visayasDirectory.js',
+  './js/data/quizBank.js',
   './js/app.js',
   './js/tests.js',
   './js/viewmodels/DashboardVM.js',

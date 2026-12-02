@@ -19,11 +19,11 @@ const IncidentsVM = {
       <div class="screen-header">
         <div class="screen-title-group">
           <span class="badge-tag">BSP Safety Log</span>
-          <h1 class="screen-title">Incident Reports</h1>
-          <p class="screen-subtitle">Document field first-aid treatments and parent notifications.</p>
+          <h1 class="screen-title">${window.I18n ? window.I18n.t('incident_reports') : 'Incident Reports'}</h1>
+          <p class="screen-subtitle">${window.I18n ? window.I18n.t('incidents_sub') : 'Document field first-aid treatments and parent notifications.'}</p>
         </div>
         <button class="btn btn-primary" onclick="IncidentsVM.openNewReportModal()">
-          ➕ Log Incident
+          ${window.I18n ? window.I18n.t('log_incident') : '➕ Log Incident'}
         </button>
       </div>
 

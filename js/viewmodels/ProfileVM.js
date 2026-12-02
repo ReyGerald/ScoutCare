@@ -1,6 +1,6 @@
 // ScoutCare PH — Redesigned Profile & Settings ViewModel
 const ProfileVM = {
-  activeTab: 'profile', // 'profile' | 'settings'
+  activeTab: 'profile', // 'profile' | 'ice' | 'settings'
 
   init() {
     this.render();
@@ -16,6 +16,11 @@ const ProfileVM = {
     this.render();
   },
 
+  openIceCard() {
+    this.activeTab = 'ice';
+    if (window.App) window.App.navigateTo('profile');
+  },
+
   render() {
     const container = document.getElementById('profile-view');
     if (!container) return;
@@ -29,21 +34,142 @@ const ProfileVM = {
         <div class="screen-title-group">
           <span class="badge-tag">Account & Preferences</span>
           <h1 class="screen-title">${window.I18n ? window.I18n.t('profile') : 'Profile & Settings'}</h1>
-          <p class="screen-subtitle">Manage your BSP profile, theme, Filipino/English language, and notifications.</p>
+          <p class="screen-subtitle">Manage your BSP profile, printable ICE QR Card, theme, language, and alerts.</p>
         </div>
       </div>
 
       <div class="pill-group">
         <button class="pill-btn ${this.activeTab === 'profile' ? 'active' : ''}" onclick="ProfileVM.setTab('profile')">
-          ⚜️ My Profile
+          ⚜️ ${window.I18n ? window.I18n.t('profile_tab') : 'My Profile'}
+        </button>
+        <button class="pill-btn ${this.activeTab === 'ice' ? 'active' : ''}" onclick="ProfileVM.setTab('ice')">
+          🪪 ${window.I18n ? window.I18n.t('ice_card') : 'Medical + ICE Card'}
         </button>
         <button class="pill-btn ${this.activeTab === 'settings' ? 'active' : ''}" onclick="ProfileVM.setTab('settings')">
           ⚙️ ${window.I18n ? window.I18n.t('settings') : 'Settings'}
         </button>
       </div>
 
-      ${this.activeTab === 'profile' ? this.renderProfileTab(user) : this.renderSettingsTab(user, settings)}
+      ${this.activeTab === 'profile' ? this.renderProfileTab(user) : this.activeTab === 'ice' ? this.renderIceCardTab(state, user) : this.renderSettingsTab(user, settings)}
     `;
+  },
+
+  renderIceCardTab(state, user) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const isLeader = user.role === 'leader';
+    const medsList = isLeader
+      ? ['Protected under BSP Privacy Firewall (Viewable by Scout & Guardian)']
+      : (state.medicines || []).filter(m => m.active).map(m => `${m.name} (${m.dosage})`);
+
+    const icePayload = `ICE|${user.name}|${user.bloodType || 'N/A'}|ALL:${user.allergies || 'None'}|COND:${user.medicalConditions || 'None'}|SOS:${user.guardianPhone || user.phone}|${user.troop}`;
+    const qrSvg = window.OfflineQR ? window.OfflineQR.toSvg(icePayload, 128) : '';
+
+    return `
+      <div class="ice-actions-bar mb-3">
+        <button class="btn btn-primary" onclick="ProfileVM.printIceCard()">${window.I18n ? window.I18n.t('print_card') : '🖨️ Print'}</button>
+        <button class="btn btn-outline-light" onclick="ProfileVM.downloadIcePdf()">${window.I18n ? window.I18n.t('download_pdf') : '📄 Download PDF'}</button>
+        <button class="btn btn-outline" onclick="ProfileVM.shareIceCard()">${window.I18n ? window.I18n.t('share_card') : '📤 Share'}</button>
+      </div>
+
+      <div class="glass-card ice-card-printable" id="printable-ice-card">
+        <div class="ice-card-banner">
+          <span>🚨 IN CASE OF EMERGENCY (ICE) — SCOUTCARE PH</span>
+          <span>BSP MEDICAL ID</span>
+        </div>
+
+        <div class="ice-card-top">
+          <div class="ice-photo-box" aria-label="Scout Photo or Emblem">
+            <span>${esc(user.avatar || '⚜️')}</span>
+          </div>
+          <div class="ice-identity-col">
+            <span class="badge-tag">${esc(user.rank || 'Boy Scout')}</span>
+            <h2 class="ice-scout-name">${esc(user.name)}</h2>
+            <p class="ice-troop-num"><strong>BSP Troop:</strong> ${esc(user.troop)}</p>
+            <p class="ice-blood-pill">🩸 Blood Type: <strong>${esc(user.bloodType || 'Unknown')}</strong></p>
+          </div>
+          <div class="ice-qr-box">
+            ${qrSvg}
+            <small>100% Offline QR</small>
+          </div>
+        </div>
+
+        <div class="ice-details-grid mt-3">
+          <div class="ice-field ice-danger-box">
+            <span class="ice-lbl">⚠️ Known Allergies</span>
+            <strong>${esc(user.allergies || 'None reported')}</strong>
+          </div>
+          <div class="ice-field">
+            <span class="ice-lbl">🩺 Medical Conditions</span>
+            <strong>${esc(user.medicalConditions || 'None reported')}</strong>
+          </div>
+          <div class="ice-field">
+            <span class="ice-lbl">💊 Prescribed Medicines</span>
+            <strong>${medsList.length > 0 ? medsList.map(m => esc(m)).join(', ') : 'None scheduled'}</strong>
+          </div>
+          <div class="ice-field">
+            <span class="ice-lbl">🛡️ Parent / Guardian Contact</span>
+            <strong>${esc(user.guardianName || 'Maria dela Cruz')} • ${esc(user.guardianPhone || user.phone || '09171234567')}</strong>
+          </div>
+          <div class="ice-field">
+            <span class="ice-lbl">🚑 Emergency / Medical Officer</span>
+            <strong>${esc(user.emergencyContactPhone || user.guardianPhone || '911 / Red Cross 143')} • ${esc(user.medOfficerName || 'Camp Medical Officer')}</strong>
+          </div>
+        </div>
+
+        <div class="ice-card-footer mt-2">
+          <small>Philippine Emergency: Call 911 • Red Cross 143 • DOH Poison Info 1555 • NDRRMC 8911</small>
+        </div>
+      </div>
+
+      <p class="text-muted text-sm" style="margin-top:0.5rem;">
+        Tip: Tap <strong>Download PDF</strong> and select <em>"Save as PDF"</em> to keep an offline card on your phone or print a lanyard badge before camp.
+      </p>
+    `;
+  },
+
+  printIceCard() {
+    document.body.classList.add('printing-ice-card');
+    window.print();
+    setTimeout(() => document.body.classList.remove('printing-ice-card'), 500);
+  },
+
+  downloadIcePdf() {
+    if (window.App) window.App.showToast('Choose "Save as PDF" in your print dialog.', 'info', 4000);
+    this.printIceCard();
+  },
+
+  async shareIceCard() {
+    const state = window.scoutState.getState();
+    const u = state.currentUser;
+    const summary = [
+      `SCOUTCARE PH - MEDICAL + ICE CARD`,
+      `Scout: ${u.name} (${u.rank})`,
+      `Troop: ${u.troop}`,
+      `Blood Type: ${u.bloodType || 'Unknown'}`,
+      `Allergies: ${u.allergies || 'None reported'}`,
+      `Conditions: ${u.medicalConditions || 'None reported'}`,
+      `Parent/Guardian: ${u.guardianName || 'Guardian'} (${u.guardianPhone || u.phone || '09171234567'})`,
+      `Emergency Hotlines (PH): 911 / Red Cross 143 / DOH 1555`
+    ].join('\n');
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `ICE Medical Card - ${u.name}`,
+          text: summary
+        });
+        return;
+      }
+    } catch (e) {
+      // Fallback to clipboard below
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(summary);
+      if (window.App) window.App.showToast('Medical + ICE Card copied to clipboard for sharing!', 'success');
+    } else if (window.App) {
+      window.App.showToast('ICE Summary ready — use Print / Save as PDF.', 'info');
+    }
   },
 
   renderProfileTab(user) {
@@ -277,6 +403,7 @@ const ProfileVM = {
   },
 
   openEditProfileModal() {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const user = window.scoutState.getState().currentUser;
     const avatars = ['⚜️', '🏕️', '🧭', '🛡️', '🎒', '🩺', '⛰️', '🦅', '🔥', '🌿', '🇵🇭', '⭐'];
     const ranks = window.BSP_RANKS || ['Scout Candidate', 'Tenderfoot Scout', 'Second Class Scout', 'First Class Scout', 'Star Scout', 'Life Scout', 'Eagle Scout'];
@@ -286,7 +413,7 @@ const ProfileVM = {
         <div class="modal-card glass-modal">
           <div class="modal-header">
             <h3>✏️ Edit Scout Profile</h3>
-            <button class="modal-close" onclick="ProfileVM.closeModal('profile-modal')">✕</button>
+            <button class="modal-close" aria-label="Close" onclick="ProfileVM.closeModal('profile-modal')">✕</button>
           </div>
           <form onsubmit="ProfileVM.handleProfileSave(event)">
             <div class="form-group">
@@ -296,40 +423,40 @@ const ProfileVM = {
                   <button type="button" class="avatar-pick-btn ${user.avatar === av ? 'selected' : ''}" onclick="ProfileVM.selectAvatar('${av}', this)">${av}</button>
                 `).join('')}
               </div>
-              <input type="hidden" id="prof-avatar" value="${user.avatar || '⚜️'}">
+              <input type="hidden" id="prof-avatar" value="${esc(user.avatar || '⚜️')}">
             </div>
 
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Full Name *</label>
-                <input type="text" id="prof-name" class="input-field" required value="${user.name}">
+                <input type="text" id="prof-name" class="input-field" required value="${esc(user.name)}">
               </div>
               <div class="form-group">
                 <label class="form-label">Username</label>
-                <input type="text" id="prof-username" class="input-field" value="${user.username || ''}">
+                <input type="text" id="prof-username" class="input-field" value="${esc(user.username || '')}">
               </div>
             </div>
 
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Email Address</label>
-                <input type="email" id="prof-email" class="input-field" value="${user.email || ''}">
+                <input type="email" id="prof-email" class="input-field" value="${esc(user.email || '')}">
               </div>
               <div class="form-group">
                 <label class="form-label">Phone (PH 09XX)</label>
-                <input type="tel" id="prof-phone" class="input-field" value="${user.phone || ''}">
+                <input type="tel" id="prof-phone" class="input-field" value="${esc(user.phone || '')}">
               </div>
             </div>
 
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Troop / Council</label>
-                <input type="text" id="prof-troop" class="input-field" value="${user.troop || ''}">
+                <input type="text" id="prof-troop" class="input-field" value="${esc(user.troop || '')}">
               </div>
               <div class="form-group">
                 <label class="form-label">BSP Rank</label>
                 <select id="prof-rank" class="input-field">
-                  ${ranks.map(r => `<option value="${r}" ${user.rank === r ? 'selected' : ''}>${r}</option>`).join('')}
+                  ${ranks.map(r => `<option value="${esc(r)}" ${user.rank === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
                   <option value="Authorized Caregiver" ${user.rank === 'Authorized Caregiver' ? 'selected' : ''}>Authorized Caregiver</option>
                   <option value="Senior Scoutmaster" ${user.rank === 'Senior Scoutmaster' ? 'selected' : ''}>Senior Scoutmaster</option>
                 </select>
@@ -339,12 +466,17 @@ const ProfileVM = {
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Blood Type</label>
-                <input type="text" id="prof-blood" class="input-field" value="${user.bloodType || ''}">
+                <input type="text" id="prof-blood" class="input-field" value="${esc(user.bloodType || '')}">
               </div>
               <div class="form-group">
                 <label class="form-label">Known Allergies</label>
-                <input type="text" id="prof-allergies" class="input-field" value="${user.allergies || ''}">
+                <input type="text" id="prof-allergies" class="input-field" value="${esc(user.allergies || '')}">
               </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Medical Conditions</label>
+              <input type="text" id="prof-conditions" class="input-field" placeholder="e.g. Mild Asthma, carries rescue inhaler" value="${esc(user.medicalConditions || '')}">
             </div>
 
             <div class="modal-footer">
@@ -376,7 +508,8 @@ const ProfileVM = {
       troop: clean(document.getElementById('prof-troop').value, 100),
       rank: document.getElementById('prof-rank').value,
       bloodType: clean(document.getElementById('prof-blood').value, 16),
-      allergies: clean(document.getElementById('prof-allergies').value, 140)
+      allergies: clean(document.getElementById('prof-allergies').value, 140),
+      medicalConditions: clean(document.getElementById('prof-conditions')?.value || '', 180)
     });
     this.closeModal('profile-modal');
     if (window.App) window.App.showToast('Profile updated!', 'success');

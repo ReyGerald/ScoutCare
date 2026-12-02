@@ -1,7 +1,8 @@
 // ScoutCare PH — Kit Inventory ViewModel
 const KitVM = {
-  activeTab: 'inventory', // 'inventory' | 'shopping'
+  activeTab: 'inventory', // 'inventory' | 'gear' | 'shopping'
   activeCategory: 'All',
+  gearCategory: 'All',
   filterStatus: 'all',
   sortBy: 'default', // 'default' | 'expiry_asc'
   searchQuery: '',
@@ -174,18 +175,255 @@ const KitVM = {
         </div>
       </div>
 
-      <!-- Tab Switcher: Inventory vs Shopping List -->
+      <!-- Tab Switcher: Medical Kit vs Patrol Gear vs Shopping List -->
       <div class="pill-group">
         <button class="pill-btn ${this.activeTab === 'inventory' ? 'active' : ''}" onclick="KitVM.setTab('inventory')">
-          🎒 Inventory (${stats.total})
+          🎒 Medical Kit (${stats.total})
+        </button>
+        <button class="pill-btn ${this.activeTab === 'gear' ? 'active' : ''}" onclick="KitVM.setTab('gear')">
+          🏕️ Patrol Gear (${(window.scoutState.getState().patrolGear || []).length})
         </button>
         <button class="pill-btn ${this.activeTab === 'shopping' ? 'active' : ''}" onclick="KitVM.setTab('shopping')">
           🛒 ${window.I18n ? window.I18n.t('shopping_list') : 'Shopping List'} (${stats.shoppingCount})
         </button>
       </div>
 
-      ${this.activeTab === 'shopping' ? this.renderShoppingList() : this.renderInventoryTab(filteredItems)}
+      ${this.activeTab === 'shopping' ? this.renderShoppingList() : this.activeTab === 'gear' ? this.renderQuartermasterTab() : this.renderInventoryTab(filteredItems)}
     `;
+  },
+
+  setGearCategory(cat) {
+    this.gearCategory = cat;
+    this.render();
+  },
+
+  renderQuartermasterTab() {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const allGear = window.scoutState.getState().patrolGear || [];
+    const medLowCount = (window.scoutState.getState().kitItems || []).filter(i => {
+      const s = window.scoutState.getItemStatus(i);
+      return s === 'Missing' || s === 'Need to Buy' || s === 'Expired';
+    }).length;
+
+    const categories = ['All', 'Camping', 'Navigation', 'Food'];
+    const gear = allGear.filter(g => {
+      if (this.gearCategory !== 'All' && g.category !== this.gearCategory) return false;
+      if (this.searchQuery && !g.name.toLowerCase().includes(this.searchQuery) && !(g.assignedScout || '').toLowerCase().includes(this.searchQuery)) return false;
+      return true;
+    });
+
+    return `
+      <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <h3>🏕️ Troop & Patrol Quartermaster Inventory</h3>
+          <p class="text-muted">Tracks Camping, Navigation & Food stock, low-stock alerts, Scout borrower, return dates & offline QR tags. (${medLowCount} Medical alerts in Medical tab.)</p>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="KitVM.openAddGearModal()">➕ Add Patrol Gear</button>
+      </div>
+
+      <div class="category-tabs-scroll">
+        ${categories.map(cat => `
+          <button class="category-tab ${this.gearCategory === cat ? 'active' : ''}" onclick="KitVM.setGearCategory('${cat}')">
+            ${cat === 'All' ? 'All Patrol Gear' : cat === 'Camping' ? '⛺ Camping' : cat === 'Navigation' ? '🧭 Navigation' : '🍱 Food & Water'}
+          </button>
+        `).join('')}
+        <button class="category-tab" onclick="KitVM.setTab('inventory')">🩹 View Medical (${medLowCount} alerts)</button>
+      </div>
+
+      <div class="kit-items-grid">
+        ${gear.map(g => {
+          const cur = Number(g.quantity) || 0;
+          const min = Number(g.minStock) || 1;
+          const remaining = cur - min;
+          const isLow = cur < min;
+          const checkedOut = g.assignedScout && !g.assignedScout.includes('Quartermaster Store');
+
+          return `
+            <div class="glass-card kit-item-card ${isLow ? 'card-low' : ''}">
+              <div class="kit-item-header">
+                <span class="kit-item-cat">${esc(g.category)}</span>
+                <span class="status-pill ${isLow ? 'status-missing' : 'status-ok'}">
+                  ${isLow ? '⚠️ Low Stock' : '✅ Stocked'}
+                </span>
+              </div>
+              <h4 class="kit-item-name">${esc(g.name)}</h4>
+
+              <div class="kit-item-meta-row">
+                <div><strong>Current Qty:</strong> ${cur} ${esc(g.unit)}</div>
+                <div><strong>Min Stock:</strong> ${min} ${esc(g.unit)}</div>
+                <div class="${remaining < 0 ? 'text-danger font-bold' : 'text-success'}">
+                  <strong>Remaining Margin:</strong> ${remaining >= 0 ? `+${remaining}` : remaining} ${esc(g.unit)}
+                </div>
+              </div>
+
+              <div class="kit-purpose-box">
+                <div><strong>👤 Assigned Scout:</strong> ${esc(g.assignedScout || 'Troop Quartermaster Store')}</div>
+                ${g.returnDate ? `<div><strong>📅 Return Date:</strong> ${esc(g.returnDate)}</div>` : ''}
+                ${(g.borrowHistory && g.borrowHistory.length > 0) ? `
+                  <div class="text-muted" style="margin-top:4px;">
+                    <small><strong>Borrow Log:</strong> ${esc(g.borrowHistory[0])}</small>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="kit-item-actions" style="flex-wrap:wrap; gap:6px;">
+                <div class="quantity-stepper">
+                  <button class="step-btn" aria-label="Decrease ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', -1)">−</button>
+                  <span class="step-val">${cur}</span>
+                  <button class="step-btn" aria-label="Increase ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', 1)">+</button>
+                </div>
+                <div class="btn-group-right" style="flex-wrap:wrap;">
+                  <button class="btn btn-sm btn-outline" onclick="KitVM.showGearQrModal('${esc(g.id)}')">📱 QR</button>
+                  ${checkedOut ? `
+                    <button class="btn btn-sm btn-success" onclick="KitVM.returnGear('${esc(g.id)}')">↩️ Return</button>
+                  ` : `
+                    <button class="btn btn-sm btn-outline-light" onclick="KitVM.openCheckoutModal('${esc(g.id)}')">📤 Borrow</button>
+                  `}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  },
+
+  showGearQrModal(id) {
+    const g = (window.scoutState.getState().patrolGear || []).find(item => item.id === id);
+    if (!g) return;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const payload = `GEAR|${g.id}|${g.name}|QTY:${g.quantity}/${g.minStock}|TO:${g.assignedScout || 'Store'}`;
+    const svg = window.OfflineQR ? window.OfflineQR.toSvg(payload, 160) : '';
+    const histHtml = (g.borrowHistory || []).map(h => `<li><small>${esc(h)}</small></li>`).join('') || '<li><small>No borrow history yet.</small></li>';
+
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="kit-modal">
+        <div class="modal-card glass-modal" style="text-align:center;">
+          <div class="modal-header">
+            <h3>📱 Patrol Gear QR & History</h3>
+            <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
+          </div>
+          <h4>${esc(g.name)}</h4>
+          <p class="text-muted">${esc(g.category)} • Current: ${g.quantity} ${esc(g.unit)}</p>
+          <div style="margin:0.8rem auto;">${svg}</div>
+          <div style="text-align:left; background:rgba(0,0,0,0.2); padding:8px 12px; border-radius:8px; max-height:130px; overflow-y:auto;">
+            <strong style="font-size:0.8rem;">📜 Borrow History:</strong>
+            <ul style="padding-left:16px; margin-top:4px;">${histHtml}</ul>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" onclick="KitVM.closeModal()">Done</button>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openCheckoutModal(id) {
+    const g = (window.scoutState.getState().patrolGear || []).find(item => item.id === id);
+    if (!g) return;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="kit-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>📤 Issue / Borrow Patrol Gear</h3>
+            <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
+          </div>
+          <form onsubmit="KitVM.handleCheckoutSubmit(event, '${esc(id)}')">
+            <p class="mb-2">Item: <strong>${esc(g.name)}</strong></p>
+            <div class="form-group">
+              <label class="form-label" for="gear-borrower">Assigned Scout / Patrol *</label>
+              <input type="text" id="gear-borrower" class="input-field" required value="Juan dela Cruz">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="gear-return">Expected Return Date *</label>
+              <input type="date" id="gear-return" class="input-field" required value="2026-12-08">
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" onclick="KitVM.closeModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary">Confirm Issue</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  },
+
+  handleCheckoutSubmit(e, id) {
+    e.preventDefault();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const scout = clean(document.getElementById('gear-borrower').value, 80);
+    const retDate = document.getElementById('gear-return').value;
+    if (!scout) return;
+    window.scoutState.checkoutPatrolGear(id, scout, retDate);
+    this.closeModal();
+    if (window.App) window.App.showToast(`Issued gear to ${scout}.`, 'success');
+  },
+
+  returnGear(id) {
+    window.scoutState.returnPatrolGear(id);
+    if (window.App) window.App.showToast('Patrol gear marked returned to Quartermaster Store!', 'success');
+  },
+
+  openAddGearModal() {
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="kit-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>➕ Add Quartermaster Gear</h3>
+            <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
+          </div>
+          <form onsubmit="KitVM.handleAddGearSubmit(event)">
+            <div class="form-group">
+              <label class="form-label" for="pg-name">Item Name *</label>
+              <input type="text" id="pg-name" class="input-field" required placeholder="e.g. Headlamp, Tarpaulin, Trail Rice">
+            </div>
+            <div class="form-row-3">
+              <div class="form-group">
+                <label class="form-label" for="pg-cat">Category</label>
+                <select id="pg-cat" class="input-field">
+                  <option value="Camping">Camping</option>
+                  <option value="Navigation">Navigation</option>
+                  <option value="Food">Food</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pg-qty">Current Qty</label>
+                <input type="number" id="pg-qty" class="input-field" value="2" min="0" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pg-min">Min Stock</label>
+                <input type="number" id="pg-min" class="input-field" value="2" min="1" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-unit">Unit</label>
+              <input type="text" id="pg-unit" class="input-field" value="pcs">
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" onclick="KitVM.closeModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary">Add Gear</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  },
+
+  handleAddGearSubmit(e) {
+    e.preventDefault();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const name = clean(document.getElementById('pg-name').value, 100);
+    if (!name) return;
+    window.scoutState.addPatrolGear({
+      name,
+      category: document.getElementById('pg-cat').value,
+      quantity: parseInt(document.getElementById('pg-qty').value, 10) || 0,
+      minStock: parseInt(document.getElementById('pg-min').value, 10) || 1,
+      unit: clean(document.getElementById('pg-unit').value, 24) || 'pcs'
+    });
+    this.closeModal();
+    if (window.App) window.App.showToast(`Added ${name} to Patrol Gear!`, 'success');
   },
 
   renderInventoryTab(filteredItems) {

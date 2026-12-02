@@ -1768,3 +1768,182 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55);
   }
 }
+
+/* ==========================================================================
+   PHASE 2: PRINTABLE MEDICAL + ICE CARD, ALARM BAR & PRINT MEDIA RULES
+   ========================================================================== */
+
+.med-alarm-bar {
+  padding: 0.75rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-left: 4px solid var(--accent-gold);
+}
+
+.alarm-bar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.dose-alarm-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.ice-actions-bar {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ice-card-printable {
+  border: 2px solid #EF4444;
+  background: rgba(15, 41, 30, 0.92);
+  padding: 1.1rem;
+}
+
+[data-theme="light"] .ice-card-printable {
+  background: #FFFFFF;
+}
+
+.ice-card-banner {
+  background: #B91C1C;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.9rem;
+}
+
+.ice-card-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ice-photo-box {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 2px solid var(--accent-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  flex-shrink: 0;
+}
+
+.ice-identity-col {
+  flex: 1;
+  min-width: 170px;
+}
+
+.ice-scout-name {
+  margin: 4px 0 2px 0;
+  font-size: 1.3rem;
+}
+
+.ice-troop-num {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.ice-blood-pill {
+  display: inline-block;
+  margin-top: 4px;
+  background: rgba(220, 38, 38, 0.25);
+  border: 1px solid #EF4444;
+  color: #FCA5A5;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+[data-theme="light"] .ice-blood-pill { color: #B91C1C; }
+
+.ice-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: #FFFFFF;
+  color: #0F291E;
+  padding: 6px;
+  border-radius: 10px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.ice-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.ice-field {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.84rem;
+}
+
+[data-theme="light"] .ice-field { background: rgba(15, 41, 30, 0.05); }
+.ice-field.ice-danger-box { border-color: rgba(239, 68, 68, 0.55); background: rgba(220, 38, 38, 0.14); }
+.ice-lbl { display: block; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 2px; }
+
+.ice-card-footer {
+  border-top: 1px solid var(--glass-border);
+  padding-top: 0.5rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Dedicated Printable ICE Card PDF Export */
+@media print {
+  body.printing-ice-card .app-host-header,
+  body.printing-ice-card .desktop-sidebar,
+  body.printing-ice-card .phone-app-header,
+  body.printing-ice-card .bottom-nav-bar,
+  body.printing-ice-card .screen-header,
+  body.printing-ice-card .pill-group,
+  body.printing-ice-card .ice-actions-bar,
+  body.printing-ice-card .floating-banner-card,
+  body.printing-ice-card .toast-stack {
+    display: none !important;
+  }
+
+  body.printing-ice-card,
+  body.printing-ice-card .device-frame,
+  body.printing-ice-card .phone-scroll-content {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  body.printing-ice-card .ice-card-printable {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: 2px solid #991B1B !important;
+    page-break-inside: avoid;
+  }
+
+  body.printing-ice-card .ice-field {
+    background: #F8FAFC !important;
+    color: #000000 !important;
+    border: 1px solid #CBD5E1 !important;
+  }
+}

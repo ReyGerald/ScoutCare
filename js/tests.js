@@ -96,8 +96,11 @@ const TestSuite = {
     const origLang = window.scoutState.getState().settings.language;
     window.scoutState.updateSettings({ language: 'fil' });
     const filLabel = window.I18n.t('first_aid_kit');
+    const expFil = window.I18n.t('exp_title');
+    const iceFil = window.I18n.t('ice_card');
     window.scoutState.updateSettings({ language: origLang });
     this.assert('i18n: Filipino translation resolves accurately', filLabel === 'Kit ng Unang Lunas', `Got ${filLabel}`);
+    this.assert('i18n: Translates Expedition Map & ICE Card to Filipino', expFil.includes('Visayas') && iceFil.includes('ICE'), `${expFil} | ${iceFil}`);
   },
 
   testVisayasExpeditionDirectory() {
@@ -131,6 +134,18 @@ const TestSuite = {
     const boholVenues = window.ExpeditionMapVM.getFilteredJamboreeVenues();
     window.ExpeditionMapVM.selectedProvince = origProv;
     this.assert('Jamboree Filter: Filters 15 Bohol venues cleanly', boholVenues.length === 15, `Found ${boholVenues.length}`);
+
+    const qrSvg = window.OfflineQR ? window.OfflineQR.toSvg('SCOUT:Juan|B+|TROOP:101-BSP', 120) : '';
+    this.assert('Offline QR: Generates crisp ISO SVG matrix offline', qrSvg.includes('<svg') && qrSvg.includes('<rect'), 'QR SVG missing');
+
+    const topics = window.QUIZ_TOPICS || [];
+    const bank = window.QUIZ_BANK || {};
+    const totalQuestions = topics.reduce((sum, t) => sum + ((bank[t.id] || []).length), 0);
+    this.assert('Quiz Bank: 10 topics with 100 total Scout questions loaded', topics.length === 10 && totalQuestions === 100, `Topics=${topics.length}, Qs=${totalQuestions}`);
+
+    const gear = window.scoutState.getState().patrolGear || [];
+    const hasCats = ['Camping', 'Navigation', 'Food'].every(c => gear.some(g => g.category === c));
+    this.assert('Quartermaster Gear: Tracks Camping, Navigation, and Food stock', gear.length >= 10 && hasCats, `Count=${gear.length}`);
   },
 
   showTestModal() {

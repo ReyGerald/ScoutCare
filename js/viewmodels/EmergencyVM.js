@@ -147,6 +147,9 @@ const EmergencyVM = {
         </div>
 
         <div class="distress-tools-row" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+          <button class="btn btn-primary" onclick="ProfileVM.openIceCard()">
+            🪪 Open Printable Scout Medical + ICE QR Card
+          </button>
           <button class="btn btn-warning" onclick="EmergencyVM.triggerWhistleDistress()">
             🔊 Sound 3 Whistle Blasts (Scout Distress Signal)
           </button>

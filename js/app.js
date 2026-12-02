@@ -248,7 +248,25 @@ const App = {
     });
 
     const expLbl = document.getElementById('nav-lbl-expedition');
-    if (expLbl) expLbl.innerText = window.I18n.getLang() === 'fil' ? 'Mapa' : 'Map';
+    if (expLbl) expLbl.innerText = window.I18n.t('nav_map');
+
+    const sideMap = {
+      'dashboard': 'home_dashboard',
+      'expedition': 'exp_title',
+      'firstaid': 'lessons',
+      'kit': 'first_aid_kit',
+      'medicines': 'medicine_reminders',
+      'camping': 'nav_weather',
+      'todo': 'camping_checklist',
+      'essentials': 'nav_essentials',
+      'videos': 'nav_videos',
+      'incidents': 'incident_reports',
+      'profile': 'profile'
+    };
+    Object.entries(sideMap).forEach(([snav, i18nKey]) => {
+      const btn = document.querySelector(`.sidebar-nav-btn[data-snav="${snav}"] span:last-child`);
+      if (btn) btn.innerText = window.I18n.t(i18nKey).replace(/^[⚜️📜🚌]\s*/, '');
+    });
 
     const langBtn = document.getElementById('lang-toggle-btn');
     const hostLangBtn = document.getElementById('host-lang-btn');

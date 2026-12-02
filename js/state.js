@@ -98,6 +98,7 @@ const DEFAULT_STATE = {
     emergencyContactPhone: '09171234567',
     medOfficerName: 'Dr. Elena Reyes (Camp Medical Officer)',
     allergies: 'Sulfa drugs, Shellfish',
+    medicalConditions: 'Mild Exercise-Induced Asthma (carries Salbutamol inhaler)',
     bloodType: 'B+',
     avatar: '⚜️'
   },
@@ -119,6 +120,7 @@ const DEFAULT_STATE = {
       emergencyContactPhone: '09171234567',
       medOfficerName: 'Dr. Elena Reyes (Camp Medical Officer)',
       allergies: 'Sulfa drugs, Shellfish',
+      medicalConditions: 'Mild Exercise-Induced Asthma (carries Salbutamol inhaler)',
       bloodType: 'B+',
       avatar: '⚜️'
     },
@@ -835,7 +837,25 @@ const DEFAULT_STATE = {
     maskMedicineNamesOnLockScreen: true,
     pinLockEnabled: false,
     privacyMode: 'strict'
-  }
+  },
+  patrolGear: [
+    // Camping
+    { id: 'pg-tent', category: 'Camping', name: 'Dome Tent (4-Person Waterproof Flysheet)', quantity: 4, minStock: 4, unit: 'tents', assignedScout: 'Kalayaan Patrol', returnDate: '2026-12-08', borrowHistory: ['2026-11-14: Checked out to Juan dela Cruz (Returned clean)'] },
+    { id: 'pg-rope', category: 'Camping', name: 'Pioneering Manila & Nylon Rope (15m coils)', quantity: 5, minStock: 6, unit: 'coils', assignedScout: 'Marco Bautista', returnDate: '2026-12-08', borrowHistory: ['2026-11-20: Issued for knot-tying drill'] },
+    { id: 'pg-sleep', category: 'Camping', name: 'Sleeping Bag / Thermal Camp Pad', quantity: 8, minStock: 8, unit: 'sets', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
+    { id: 'pg-lantern', category: 'Camping', name: 'Rechargeable LED Solar Camp Lantern', quantity: 2, minStock: 4, unit: 'pcs', assignedScout: 'Kuya Roel Santos', returnDate: '2026-12-08', borrowHistory: ['2026-11-10: Used in Tanay night drill'] },
+    { id: 'pg-cook', category: 'Camping', name: 'Patrol Mess & Camping Cooking Kit + Butane', quantity: 3, minStock: 3, unit: 'sets', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
+    // Navigation
+    { id: 'pg-compass', category: 'Navigation', name: 'Baseplate Orienter Compass (Liquid-Filled)', quantity: 4, minStock: 6, unit: 'pcs', assignedScout: 'Juan dela Cruz', returnDate: '2026-12-07', borrowHistory: ['2026-11-18: Practice orienteering'] },
+    { id: 'pg-gps', category: 'Navigation', name: 'Handheld Trail GPS / Offline Topo Phone Mount', quantity: 2, minStock: 2, unit: 'units', assignedScout: 'Kuya Roel Santos', returnDate: '2026-12-08', borrowHistory: [] },
+    { id: 'pg-map', category: 'Navigation', name: 'Waterproof Visayas / Sierra Madre Topo Maps', quantity: 6, minStock: 6, unit: 'sheets', assignedScout: 'Kalayaan Patrol', returnDate: '2026-12-08', borrowHistory: [] },
+    { id: 'pg-whistle', category: 'Navigation', name: 'Pealess Emergency Signal Whistle + Lanyard', quantity: 10, minStock: 12, unit: 'pcs', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
+    // Food
+    { id: 'pg-water', category: 'Food', name: 'Potable Water Jerrycan (10L Sealed)', quantity: 4, minStock: 6, unit: 'containers', assignedScout: 'In Troop Quartermaster Store', returnDate: '', borrowHistory: [] },
+    { id: 'pg-rice', category: 'Food', name: 'Well-Sealed Rice Packs (Sinandomeng 2kg bags)', quantity: 6, minStock: 6, unit: 'bags', assignedScout: 'Patrol Quartermaster', returnDate: '', borrowHistory: [] },
+    { id: 'pg-coffee', category: 'Food', name: '3-in-1 Coffee / Milo Hot Drink Sachets', quantity: 24, minStock: 30, unit: 'sachets', assignedScout: 'Patrol Quartermaster', returnDate: '', borrowHistory: [] },
+    { id: 'pg-canned', category: 'Food', name: 'Assorted Canned Goods (Sardines, Corned Beef, Tuna)', quantity: 18, minStock: 20, unit: 'cans', assignedScout: 'Patrol Quartermaster', returnDate: '', borrowHistory: [] }
+  ]
 };
 
 class StateManager {
@@ -852,7 +872,8 @@ class StateManager {
         ...saved,
         currentUser: { ...DEFAULT_STATE.currentUser, ...(saved.currentUser || {}) },
         campoutInfo: { ...DEFAULT_STATE.campoutInfo, ...(saved.campoutInfo || {}) },
-        settings: { ...DEFAULT_STATE.settings, ...(saved.settings || {}) }
+        settings: { ...DEFAULT_STATE.settings, ...(saved.settings || {}) },
+        patrolGear: Array.isArray(saved.patrolGear) ? saved.patrolGear : JSON.parse(JSON.stringify(DEFAULT_STATE.patrolGear))
       };
     }
     return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1194,11 +1215,61 @@ class StateManager {
     }
     this.state.learningProgress.quizScores[lessonId] = score;
 
-    if (!this.state.learningProgress.completedLessons.includes(lessonId)) {
+    if (lessonId.startsWith('lesson-') && !this.state.learningProgress.completedLessons.includes(lessonId)) {
       this.state.learningProgress.completedLessons.push(lessonId);
     }
 
     this.evaluateBadges();
+    this.saveState();
+  }
+
+  // Quartermaster Patrol Gear Inventory
+  addPatrolGear(itemData) {
+    if (!this.state.patrolGear) this.state.patrolGear = [];
+    const newItem = {
+      id: 'pg-' + Date.now(),
+      assignedScout: 'In Troop Quartermaster Store',
+      returnDate: '',
+      borrowHistory: [],
+      ...itemData
+    };
+    this.state.patrolGear.unshift(newItem);
+    this.saveState();
+    return newItem;
+  }
+
+  checkoutPatrolGear(id, scoutName, returnDate) {
+    const gear = (this.state.patrolGear || []).find(g => g.id === id);
+    if (!gear) return;
+    const today = new Date().toISOString().split('T')[0];
+    gear.assignedScout = scoutName;
+    gear.returnDate = returnDate;
+    gear.borrowHistory = gear.borrowHistory || [];
+    gear.borrowHistory.unshift(`${today}: Checked out to ${scoutName} (Due: ${returnDate || 'End of camp'})`);
+    this.saveState();
+  }
+
+  returnPatrolGear(id) {
+    const gear = (this.state.patrolGear || []).find(g => g.id === id);
+    if (!gear) return;
+    const today = new Date().toISOString().split('T')[0];
+    const prev = gear.assignedScout;
+    gear.assignedScout = 'In Troop Quartermaster Store';
+    gear.returnDate = '';
+    gear.borrowHistory = gear.borrowHistory || [];
+    gear.borrowHistory.unshift(`${today}: Returned by ${prev}`);
+    this.saveState();
+  }
+
+  stepPatrolGearQty(id, delta) {
+    const gear = (this.state.patrolGear || []).find(g => g.id === id);
+    if (!gear) return;
+    gear.quantity = Math.max(0, (Number(gear.quantity) || 0) + delta);
+    this.saveState();
+  }
+
+  deletePatrolGear(id) {
+    this.state.patrolGear = (this.state.patrolGear || []).filter(g => g.id !== id);
     this.saveState();
   }
 

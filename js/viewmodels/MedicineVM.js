@@ -1,6 +1,8 @@
 // ScoutCare PH — Medicine Reminder ViewModel (with 5-Point Overdose Caution System)
 const MedicineVM = {
   activeTab: 'today', // 'today', 'schedules', 'history'
+  snoozedUntil: {},
+  triggeredAlarmKeys: new Set(),
 
   init() {
     this.render();
@@ -121,6 +123,28 @@ const MedicineVM = {
             <button class="btn btn-sm btn-outline-danger" onclick="App.navigateTo('emergency')">
               🚨 Suspected Overdose? View SOS Signs (DOH 1555 / Red Cross 143)
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alarm, Notification & Vibration Readiness Card -->
+      <div class="glass-card med-alarm-bar">
+        <div class="alarm-bar-row">
+          <div>
+            <strong>🔔 Live Dose Alarms & Vibration</strong>
+            <small class="text-muted" style="display:block;">
+              ${typeof Notification === 'undefined'
+                ? 'Browser notifications unsupported; in-app popup & chime active.'
+                : Notification.permission === 'granted'
+                  ? '✅ Push Alerts + Sound + Android Vibration Active (while browser/PWA open).'
+                  : 'Tap Enable Alerts to get notification popups + vibration when doses arrive.'}
+            </small>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${typeof Notification !== 'undefined' && Notification.permission !== 'granted' ? `
+              <button class="btn btn-sm btn-primary" onclick="MedicineVM.requestNotificationPermission()">🔔 Enable Alerts</button>
+            ` : ''}
+            <button class="btn btn-sm btn-outline" onclick="MedicineVM.triggerTestAlarm()">⏰ Test Alarm</button>
           </div>
         </div>
       </div>
@@ -470,58 +494,71 @@ const MedicineVM = {
           notes: ''
         };
 
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const modalHtml = `
       <div class="modal-overlay" id="med-modal">
         <div class="modal-card glass-modal">
           <div class="modal-header">
             <h3>${isEdit ? 'Edit Prescribed Medicine' : 'Add Prescribed Medicine'}</h3>
-            <button class="modal-close" onclick="MedicineVM.closeModal('med-modal')">✕</button>
+            <button class="modal-close" aria-label="Close" onclick="MedicineVM.closeModal('med-modal')">✕</button>
           </div>
-          <form onsubmit="MedicineVM.handleMedSubmit(event, '${medId || ''}')">
+          <form onsubmit="MedicineVM.handleMedSubmit(event, '${esc(medId || '')}')">
             <div class="form-group">
-              <label class="form-label">Medicine Name (e.g. Salbutamol, Allerta) *</label>
-              <input type="text" id="med-name" class="input-field" required value="${med.name}">
+              <label class="form-label" for="med-name">Medicine Name (e.g. Salbutamol, Allerta) *</label>
+              <input type="text" id="med-name" class="input-field" required value="${esc(med.name)}">
             </div>
             <div class="form-row-2">
               <div class="form-group">
-                <label class="form-label">Dosage *</label>
-                <input type="text" id="med-dosage" class="input-field" required placeholder="1 tablet, 2 puffs" value="${med.dosage}">
+                <label class="form-label" for="med-dosage">Dosage *</label>
+                <input type="text" id="med-dosage" class="input-field" required placeholder="1 tablet, 2 puffs" value="${esc(med.dosage)}">
               </div>
               <div class="form-group">
-                <label class="form-label">Prescribing Doctor</label>
-                <input type="text" id="med-prescriber" class="input-field" placeholder="Dr. Santos" value="${med.prescriber || ''}">
+                <label class="form-label" for="med-prescriber">Prescribing Doctor</label>
+                <input type="text" id="med-prescriber" class="input-field" placeholder="Dr. Santos" value="${esc(med.prescriber || '')}">
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">Prescribed Instructions *</label>
-              <textarea id="med-instructions" class="input-field" rows="2" required>${med.instructions || ''}</textarea>
+              <label class="form-label" for="med-instructions">Prescribed Instructions *</label>
+              <textarea id="med-instructions" class="input-field" rows="2" required>${esc(med.instructions || '')}</textarea>
             </div>
             <div class="form-row-2">
               <div class="form-group">
-                <label class="form-label">Max Daily Dose (Safety Limit)</label>
-                <input type="text" id="med-maxdose" class="input-field" placeholder="e.g. Max 1 tablet / 24h" value="${med.maxDailyDose || ''}">
+                <label class="form-label" for="med-maxdose">Max Daily Dose (Safety Limit)</label>
+                <input type="text" id="med-maxdose" class="input-field" placeholder="e.g. Max 1 tablet / 24h" value="${esc(med.maxDailyDose || '')}">
               </div>
               <div class="form-group">
-                <label class="form-label">Min Hours Between Doses</label>
-                <input type="text" id="med-mingap" class="input-field" placeholder="e.g. 6 hours" value="${med.minHoursBetweenDoses || ''}">
+                <label class="form-label" for="med-mingap">Min Hours Between Doses</label>
+                <input type="text" id="med-mingap" class="input-field" placeholder="e.g. 6 hours" value="${esc(med.minHoursBetweenDoses || '')}">
               </div>
             </div>
             <div class="form-row-2">
               <div class="form-group">
-                <label class="form-label">Times (24h, comma-separated) *</label>
-                <input type="text" id="med-times" class="input-field" required value="${(med.scheduleTimes || []).join(', ')}">
+                <label class="form-label" for="med-repeat-preset">Auto-Schedule Helper</label>
+                <select id="med-repeat-preset" class="input-field" onchange="MedicineVM.applyRepeatPreset(this.value)">
+                  <option value="">Custom Times Below</option>
+                  <option value="8">Repeat Every 8 hours</option>
+                  <option value="6">Repeat Every 6 hours</option>
+                  <option value="12">Repeat Every 12 hours</option>
+                  <option value="24">Once Daily (24h)</option>
+                </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Take with Food?</label>
+                <label class="form-label" for="med-times">Times (24h, comma-separated) *</label>
+                <input type="text" id="med-times" class="input-field" required value="${esc((med.scheduleTimes || []).join(', '))}">
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="med-withfood">Take with Food?</label>
                 <select id="med-withfood" class="input-field">
                   <option value="true" ${med.withFood ? 'selected' : ''}>Yes, with meals</option>
                   <option value="false" ${!med.withFood ? 'selected' : ''}>With water</option>
                 </select>
               </div>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Storage Warning (PH Tropical Heat)</label>
-              <input type="text" id="med-storage" class="input-field" placeholder="Keep below 30°C" value="${med.storageWarning || ''}">
+              <div class="form-group">
+                <label class="form-label" for="med-storage">Storage Warning (PH Tropical Heat)</label>
+                <input type="text" id="med-storage" class="input-field" placeholder="Keep below 30°C" value="${esc(med.storageWarning || '')}">
+              </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" onclick="MedicineVM.closeModal('med-modal')">Cancel</button>
@@ -597,19 +634,170 @@ const MedicineVM = {
     if (modal) modal.remove();
   },
 
+  applyRepeatPreset(hoursStr) {
+    const hrs = parseInt(hoursStr, 10);
+    if (!hrs) return;
+    const timesEl = document.getElementById('med-times');
+    const firstRaw = (timesEl?.value || '08:00').split(',')[0].trim();
+    const match = firstRaw.match(/^(\d{1,2}):(\d{2})$/);
+    const startH = match ? Math.min(23, parseInt(match[1], 10)) : 8;
+    const startM = match ? Math.min(59, parseInt(match[2], 10)) : 0;
+
+    const generated = [];
+    for (let offset = 0; offset < 24; offset += hrs) {
+      const h = (startH + offset) % 24;
+      generated.push(`${String(h).padStart(2, '0')}:${String(startM).padStart(2, '0')}`);
+    }
+    if (timesEl) timesEl.value = generated.join(', ');
+  },
+
+  async requestNotificationPermission() {
+    if (typeof Notification === 'undefined') {
+      if (window.App) window.App.showToast('Notifications not supported on this browser.', 'warning');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (window.App) {
+      window.App.showToast(
+        perm === 'granted' ? '✅ Dose Alerts enabled!' : '⚠️ Permission not granted — in-app alarm popups remain active.',
+        perm === 'granted' ? 'success' : 'warning'
+      );
+    }
+    this.render();
+  },
+
   startReminderChecker() {
-    setInterval(() => this.checkDoseAlarms(), 60000);
+    setInterval(() => this.checkDoseAlarms(), 20000);
   },
 
   checkDoseAlarms() {
+    const settings = window.scoutState.getState().settings || {};
+    if (!settings.notificationsEnabled) return;
+
     const now = new Date();
     const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const events = this.getTodayDoseEvents();
-    const matchingDue = events.find(ev => ev.timeOnly === currentTimeStr && ev.status === 'due_now');
 
-    if (matchingDue && window.App) {
-      if (window.AudioEngine) window.AudioEngine.playChime();
-      window.App.showToast(`⏰ Reminder: Dose scheduled for ${matchingDue.medicineName}.`, 'warning', 8000);
+    // Check scheduled exact match or expired Snooze timer
+    const dueEvent = events.find(ev => {
+      const alarmKey = `${ev.medicineId}@${ev.scheduledTime}`;
+      const snoozeTarget = this.snoozedUntil[alarmKey];
+      if (snoozeTarget && Date.now() >= snoozeTarget) {
+        delete this.snoozedUntil[alarmKey];
+        this.triggeredAlarmKeys.delete(alarmKey);
+        return ev.status !== 'taken' && ev.status !== 'skipped';
+      }
+      return ev.timeOnly === currentTimeStr && ev.status === 'due_now' && !this.triggeredAlarmKeys.has(alarmKey);
+    });
+
+    if (dueEvent) {
+      const alarmKey = `${dueEvent.medicineId}@${dueEvent.scheduledTime}`;
+      this.triggeredAlarmKeys.add(alarmKey);
+      this.fireDoseAlert(dueEvent);
+    }
+  },
+
+  triggerTestAlarm() {
+    const events = this.getTodayDoseEvents();
+    const sample = events[0] || {
+      medicineId: 'med-ph-1',
+      medicineName: 'Salbutamol Inhaler (Sample Dose Alarm)',
+      dosage: '2 puffs',
+      instructions: 'Take only as prescribed by physician.',
+      maxDailyDose: 'Max 8 puffs / 24h',
+      minHoursBetweenDoses: '4 hours',
+      scheduledTime: 'TEST ' + new Date().toTimeString().slice(0, 5),
+      timeOnly: new Date().toTimeString().slice(0, 5)
+    };
+    this.fireDoseAlert(sample, true);
+  },
+
+  fireDoseAlert(ev, isTest = false) {
+    // 1. Vibration on Android Chrome/Edge
+    if (navigator.vibrate) {
+      try { navigator.vibrate([300, 150, 300, 150, 450]); } catch (e) {}
+    }
+    // 2. Audible Chime
+    if (window.AudioEngine) window.AudioEngine.playChime();
+
+    // 3. System / Android Web Notification (Respecting Lock Screen Masking Privacy)
+    const maskLockScreen = window.scoutState.getState().settings?.maskMedicineNamesOnLockScreen !== false;
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('⏰ ScoutCare PH — Dose Reminder', {
+          body: maskLockScreen
+            ? 'A supervised Scout health reminder is due. Open ScoutCare PH to verify safely.'
+            : `${ev.medicineName} (${ev.dosage}) is due at ${ev.timeOnly}. NEVER double dose!`,
+          icon: './assets/icon-192.png',
+          tag: `dose-${ev.medicineId}`
+        });
+      } catch (e) {}
+    }
+
+    // 4. Interactive Popup Alarm Modal (Take / Safe Snooze / Skip)
+    this.openDoseAlarmModal(ev, isTest);
+  },
+
+  openDoseAlarmModal(ev, isTest = false) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const modalHtml = `
+      <div class="modal-overlay" id="dose-alarm-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>⏰ ${isTest ? 'Dose Alarm Preview' : 'Medicine Dose Reminder'}</h3>
+            <button class="modal-close" aria-label="Dismiss alarm" onclick="MedicineVM.closeModal('dose-alarm-modal')">✕</button>
+          </div>
+
+          <div class="alert-box alert-info" style="margin-bottom:0.8rem;">
+            <span style="font-size:1.5rem;">💊</span>
+            <div>
+              <strong style="font-size:1.05rem;">${esc(ev.medicineName)}</strong>
+              <div>Dosage: <strong>${esc(ev.dosage)}</strong> • Scheduled: <strong>${esc(ev.timeOnly)}</strong></div>
+              ${ev.instructions ? `<small>${esc(ev.instructions)}</small>` : ''}
+            </div>
+          </div>
+
+          <div class="alert-box alert-warning" style="margin-bottom:0.9rem;">
+            <span>🛑</span>
+            <div>
+              <strong>Safe Dosing Check:</strong> Take ONLY 1 scheduled dose.
+              ${ev.maxDailyDose ? `<div><small>Max Limit: ${esc(ev.maxDailyDose)} ${ev.minHoursBetweenDoses ? `• Min gap: ${esc(ev.minHoursBetweenDoses)}` : ''}</small></div>` : ''}
+            </div>
+          </div>
+
+          <div class="dose-alarm-actions">
+            <button class="btn btn-success w-100" onclick="MedicineVM.confirmTakenFromAlarm('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
+              ✅ Mark as Taken
+            </button>
+            <div class="form-row-2" style="margin-top:0.5rem;">
+              <button class="btn btn-outline-warning" onclick="MedicineVM.snoozeDose('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}', 15)">
+                ⏰ Snooze 15 min
+              </button>
+              <button class="btn btn-outline" onclick="MedicineVM.closeModal('dose-alarm-modal')">
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    const mc = document.getElementById('modal-container');
+    if (mc) mc.innerHTML = modalHtml;
+  },
+
+  confirmTakenFromAlarm(medicineId, scheduledTime) {
+    this.closeModal('dose-alarm-modal');
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    this.markDoseTaken(medicineId, med ? med.name : 'Medicine', scheduledTime);
+  },
+
+  snoozeDose(medicineId, scheduledTime, minutes = 15) {
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    const alarmKey = `${medicineId}@${scheduledTime}`;
+    this.snoozedUntil[alarmKey] = Date.now() + minutes * 60 * 1000;
+    this.closeModal('dose-alarm-modal');
+    if (window.App) {
+      window.App.showToast(`⏰ Snoozed ${med ? med.name : 'dose'} for ${minutes} mins. Remember: never double dose with next schedule.`, 'info', 4500);
     }
   }
 };

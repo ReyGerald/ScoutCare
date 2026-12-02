@@ -2,7 +2,8 @@
 const FirstAidVM = {
   activeTab: 'lessons', // 'lessons', 'quiz', 'badges'
   selectedLessonId: 'lesson-1',
-  quizLessonId: null,
+  quizTopicId: 'first_aid',
+  activeQuizQuestions: [],
   quizUserAnswers: {},
   quizSubmitted: false,
 
@@ -252,6 +253,9 @@ const FirstAidVM = {
 
   setActiveTab(tab) {
     this.activeTab = tab;
+    if (tab === 'quiz' && this.activeQuizQuestions.length === 0) {
+      this.prepareShuffledQuiz(this.quizTopicId || 'first_aid');
+    }
     this.render();
   },
 
@@ -260,10 +264,37 @@ const FirstAidVM = {
     this.render();
   },
 
-  startQuiz(lessonId) {
-    this.quizLessonId = lessonId;
+  shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  },
+
+  prepareShuffledQuiz(topicId) {
+    const bank = (window.QUIZ_BANK && window.QUIZ_BANK[topicId]) || (window.QUIZ_BANK && window.QUIZ_BANK.first_aid) || [];
+    const shuffledQuestions = this.shuffleArray(bank).map(item => {
+      const taggedOpts = item.options.map((text, idx) => ({ text, isCorrect: idx === item.answer }));
+      const shuffledOpts = this.shuffleArray(taggedOpts);
+      return {
+        q: item.q,
+        options: shuffledOpts.map(o => o.text),
+        answer: shuffledOpts.findIndex(o => o.isCorrect),
+        rationale: item.rationale
+      };
+    });
+    this.activeQuizQuestions = shuffledQuestions;
     this.quizUserAnswers = {};
     this.quizSubmitted = false;
+  },
+
+  startQuiz(topicOrLessonId) {
+    const topicMap = window.QUIZ_BANK && window.QUIZ_BANK[topicOrLessonId] ? topicOrLessonId : 'first_aid';
+    this.quizTopicId = topicMap;
+    this.quizSourceLessonId = topicOrLessonId.startsWith('lesson-') ? topicOrLessonId : null;
+    this.prepareShuffledQuiz(topicMap);
     this.activeTab = 'quiz';
     this.render();
   },
@@ -274,14 +305,17 @@ const FirstAidVM = {
   },
 
   submitQuiz() {
-    const questions = this.quizzes[this.quizLessonId] || [];
+    const questions = this.activeQuizQuestions.length > 0
+      ? this.activeQuizQuestions
+      : (window.QUIZ_BANK && window.QUIZ_BANK[this.quizTopicId]) || [];
     let correct = 0;
     questions.forEach((q, idx) => {
       if (this.quizUserAnswers[idx] === q.answer) correct++;
     });
     const score = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 100;
     this.quizSubmitted = true;
-    window.scoutState.recordQuizScore(this.quizLessonId, score);
+    const recordId = this.quizSourceLessonId || this.quizTopicId || 'first_aid';
+    window.scoutState.recordQuizScore(recordId, score);
     if (window.AudioEngine) {
       if (score >= 80) window.AudioEngine.playSuccessFanfare();
       else window.AudioEngine.playChime();
@@ -313,10 +347,10 @@ const FirstAidVM = {
           📖 Lessons (${completed.length}/10)
         </button>
         <button class="pill-btn ${this.activeTab === 'quiz' ? 'active' : ''}" onclick="FirstAidVM.setActiveTab('quiz')">
-          ✍️ Quizzes
+          ✍️ ${window.I18n ? window.I18n.t('quizzes_tab') : 'Quizzes'} (10 Topics)
         </button>
         <button class="pill-btn ${this.activeTab === 'badges' ? 'active' : ''}" onclick="FirstAidVM.setActiveTab('badges')">
-          🏅 Badges (${earnedBadges.length}/${this.badges.length})
+          🏅 ${window.I18n ? window.I18n.t('badges_tab') : 'Badges'} (${earnedBadges.length}/${this.badges.length})
         </button>
       </div>
 
@@ -392,10 +426,14 @@ const FirstAidVM = {
     `;
   },
 
-  renderQuizView() {
-    const lessonId = this.quizLessonId || this.selectedLessonId || 'lesson-1';
-    const lesson = this.lessons.find(l => l.id === lessonId);
-    const questions = this.quizzes[lessonId] || [];
+  renderQuizView(scores) {
+    const topicId = this.quizTopicId || 'first_aid';
+    const topics = window.QUIZ_TOPICS || [];
+    const currentTopic = topics.find(t => t.id === topicId) || { title: 'Scout Knowledge Quiz', badge: '✍️', desc: '10 randomized questions' };
+    if (this.activeQuizQuestions.length === 0) {
+      this.prepareShuffledQuiz(topicId);
+    }
+    const questions = this.activeQuizQuestions || [];
 
     let correctCount = 0;
     if (this.quizSubmitted) {
@@ -404,21 +442,29 @@ const FirstAidVM = {
       });
     }
     const score = this.quizSubmitted && questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : null;
+    const savedScore = (scores && scores[topicId] !== undefined) ? scores[topicId] : null;
 
     return `
       <div class="glass-card">
         <div class="form-group">
-          <label class="form-label">Select Quiz Topic:</label>
-          <select class="input-field" onchange="FirstAidVM.startQuiz(this.value)">
-            ${this.lessons.map(l => `<option value="${l.id}" ${l.id === lessonId ? 'selected' : ''}>${l.badge} ${l.title}</option>`).join('')}
+          <label class="form-label" for="quiz-topic-select">Select Scouting Quiz Topic (10 Topics • Randomized Order):</label>
+          <select id="quiz-topic-select" class="input-field" onchange="FirstAidVM.startQuiz(this.value)">
+            ${topics.map(t => {
+              const best = scores && scores[t.id] !== undefined ? ` — Best: ${scores[t.id]}%` : '';
+              return `<option value="${t.id}" ${t.id === topicId ? 'selected' : ''}>${t.badge} ${t.title} (10 Qs${best})</option>`;
+            }).join('')}
           </select>
+          <p class="text-muted" style="margin-top:4px; font-size:0.8rem;">
+            ${currentTopic.badge} ${currentTopic.desc}${savedScore !== null ? ` • Previous best: <strong>${savedScore}%</strong>` : ''}
+          </p>
         </div>
 
         ${this.quizSubmitted ? `
           <div class="quiz-score-banner ${score >= 80 ? 'score-passed' : 'score-failed'}">
             <div class="score-number">${score}%</div>
             <div>
-              <h3>${score >= 80 ? '🎉 Laging Handa! Passed!' : '⚠️ Review & Try Again'}</h3>
+              <h3>${score >= 80 ? '🎉 Laging Handa! Passed!' : '⚠️ Review Rationales & Try Again'}</h3>
+              <p><strong>${correctCount} of ${questions.length}</strong> answers correct.</p>
             </div>
           </div>
         ` : ''}
@@ -436,7 +482,7 @@ const FirstAidVM = {
                 } else if (userAns === oIdx) cls = 'option-selected';
 
                 return `
-                  <div class="quiz-option ${cls}" onclick="${this.quizSubmitted ? '' : `FirstAidVM.selectQuizAnswer(${qIdx}, ${oIdx})`}">
+                  <div class="quiz-option ${cls}" role="button" tabindex="0" onclick="${this.quizSubmitted ? '' : `FirstAidVM.selectQuizAnswer(${qIdx}, ${oIdx})`}">
                     <span>${userAns === oIdx ? '●' : '○'}</span>
                     <span>${opt}</span>
                   </div>
@@ -448,9 +494,9 @@ const FirstAidVM = {
         }).join('')}
 
         ${!this.quizSubmitted ? `
-          <button class="btn btn-primary" style="width:100%;" onclick="FirstAidVM.submitQuiz()">Submit Quiz</button>
+          <button class="btn btn-primary" style="width:100%;" onclick="FirstAidVM.submitQuiz()">✅ Submit Quiz & View Score</button>
         ` : `
-          <button class="btn btn-outline" style="width:100%;" onclick="FirstAidVM.startQuiz('${lessonId}')">Retake Quiz</button>
+          <button class="btn btn-outline" style="width:100%;" onclick="FirstAidVM.startQuiz('${topicId}')">🔀 Retake Quiz (New Shuffled Order)</button>
         `}
       </div>
     `;

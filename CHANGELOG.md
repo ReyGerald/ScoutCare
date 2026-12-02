@@ -2,7 +2,16 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
-## [1.1.0] - Phase 1 (In Progress — `feature/phase1-pwa-desktop`)
+## [1.2.0] - Phase 2 (`feature/phase2-scouting-suite`)
+### Added
+- **Pure-JS 100% Offline QR Generator (`js/qr.js`):** Real ISO/IEC 18004 SVG QR codes rendered offline with zero internet dependencies.
+- **Printable Scout Medical + ICE Card (`ProfileVM.js`):** Displays Scout name, avatar/photo, offline scannable QR code, blood type, allergies, medical conditions, prescribed medicines (privacy-aware), guardian & emergency contacts, and BSP troop number with working **Print**, **Download PDF**, and **Share**.
+- **Medicine Alarm & Safe Snooze Upgrade (`MedicineVM.js`):** Auto-schedule repeat interval helper (6h/8h/12h/24h), Web `Notification` API (respecting lock-screen masking), Android vibration, alarm chime, and interactive alarm popup with **Mark as Taken** & **Snooze 15 min** (preserving all 5 overdose safety guardrails).
+- **Quartermaster Patrol Gear Inventory (`KitVM.js` & `state.js`):** New Patrol Gear tab tracking **Camping**, **Navigation**, and **Food** equipment alongside **Medical** supplies—showing current stock, minimum stock, remaining margin, low-stock alerts, assigned scout, return date, borrow history logs, and QR tags.
+- **10-Topic Randomized Quiz Bank (`js/data/quizBank.js`):** 100 total Scout questions (10 per topic across First Aid, Leave No Trace, Fire Safety, Knot Tying, Emergency Signals, Camping Ethics, BSP Rules, Leadership, Outdoor Survival, and Map Reading) with shuffled questions and shuffled answer options every attempt.
+- **Complete Bilingual Support (`js/i18n.js`):** Live English ↔ Filipino switching across Expedition Map, Transport Calculator, Permits, Patrol Inventory, ICE Card, Quiz, Reports, and Sidebar.
+
+## [1.1.0] - 2026-12-02 (Live on `main`)
 ### Fixed
 - **Service Worker (`sw.js`):** Switched from Cache-First (`v3`) to Network-First with Offline Cache Fallback (`v4`) and automatic purge of old caches.
 - **Update Detection (`app.js`):** Added Service Worker deployment listener with a "New Version Available" confirmation prompt before refreshing.

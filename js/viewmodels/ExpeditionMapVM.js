@@ -314,12 +314,12 @@ const ExpeditionMapVM = {
       <div class="screen-header mb-3">
         <div class="screen-title-group">
           <span class="badge-tag">BSP Visayas Region</span>
-          <h1 class="screen-title">⚜️ Visayas Scout Expedition Map</h1>
-          <p class="screen-subtitle">48 Main Destinations • 30 Jamboree Candidates • 100% Offline Emergency Directory</p>
+          <h1 class="screen-title">${window.I18n ? window.I18n.t('exp_title') : '⚜️ Visayas Scout Expedition Map'}</h1>
+          <p class="screen-subtitle">${window.I18n ? window.I18n.t('exp_sub') : '48 Main Destinations • 30 Jamboree Candidates • 100% Offline Emergency Directory'}</p>
         </div>
         <div class="screen-header-actions">
           <button class="btn btn-sm btn-outline-light" onclick="ExpeditionMapVM.exportDirectoryCSV()" title="Export Directory to CSV" aria-label="Export Visayas destinations to CSV">
-            📥 CSV Export
+            ${window.I18n ? window.I18n.t('exp_csv') : '📥 CSV Export'}
           </button>
         </div>
       </div>
@@ -338,19 +338,19 @@ const ExpeditionMapVM = {
       <!-- Expedition Navigation Tabs -->
       <div class="expedition-tabs mb-3" role="tablist" aria-label="Expedition Views">
         <button role="tab" aria-selected="${this.activeTab === 'map'}" class="exp-tab-btn ${this.activeTab === 'map' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('map')">
-          🗺️ Interactive Map
+          ${window.I18n ? window.I18n.t('exp_tab_map') : '🗺️ Interactive Map'}
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'directory'}" class="exp-tab-btn ${this.activeTab === 'directory' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('directory')">
-          📋 Destinations (<span id="expedition-dir-count">${filteredDestinations.length}</span>)
+          ${window.I18n ? window.I18n.t('exp_tab_dir') : '📋 Destinations'} (<span id="expedition-dir-count">${filteredDestinations.length}</span>)
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'jamboree'}" class="exp-tab-btn ${this.activeTab === 'jamboree' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('jamboree')">
-          🏕️ Jamboree Venues (<span id="expedition-jamboree-count">${filteredVenues.length}</span>)
+          ${window.I18n ? window.I18n.t('exp_tab_jam') : '🏕️ Jamboree Venues'} (<span id="expedition-jamboree-count">${filteredVenues.length}</span>)
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'calculator'}" class="exp-tab-btn ${this.activeTab === 'calculator' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('calculator')">
-          🚌 Transport Calculator
+          ${window.I18n ? window.I18n.t('exp_tab_calc') : '🚌 Transport Calculator'}
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'permits'}" class="exp-tab-btn ${this.activeTab === 'permits' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('permits')">
-          📜 Permits & Clearances
+          ${window.I18n ? window.I18n.t('exp_tab_permits') : '📜 Permits & Clearances'}
         </button>
       </div>
 
@@ -493,11 +493,11 @@ const ExpeditionMapVM = {
         <div class="spotlight-actions-bar mb-3">
           ${isCurrentCampout ? `
             <button class="btn btn-campout-active btn-lg w-100" disabled>
-              ✅ CURRENTLY SET AS UPCOMING CAMPOUT
+              ${window.I18n ? window.I18n.t('exp_active_campout') : '✅ CURRENTLY SET AS UPCOMING CAMPOUT'}
             </button>
           ` : `
             <button class="btn btn-primary btn-lg w-100" onclick="ExpeditionMapVM.setAsUpcomingCampout('${dest.id}')">
-              ⛺ Set as My Upcoming Campout (Sync to Dashboard)
+              ${window.I18n ? window.I18n.t('exp_set_campout') : '⛺ Set as My Upcoming Campout (Sync to Dashboard)'}
             </button>
           `}
         </div>
@@ -671,11 +671,11 @@ const ExpeditionMapVM = {
     return `
       <div class="result-headline">
         <div>
-          <span class="text-muted">Total Expedition Transport Budget:</span>
+          <span class="text-muted">${window.I18n ? window.I18n.t('exp_calc_total') : 'Total Expedition Transport Budget:'}</span>
           <h1 class="grand-total-val text-primary">₱${b.grandTotal.toLocaleString()}</h1>
         </div>
         <div class="text-right">
-          <span class="text-muted">Estimated Cost per Scout:</span>
+          <span class="text-muted">${window.I18n ? window.I18n.t('exp_calc_per_scout') : 'Estimated Cost per Scout:'}</span>
           <h2 class="per-scout-val text-warning">₱${b.costPerScout.toLocaleString()}</h2>
         </div>
       </div>
@@ -707,7 +707,7 @@ const ExpeditionMapVM = {
 
     return `
       <div class="glass-card calculator-card">
-        <h2>🚌 Visayas Scout Expedition Transportation Calculator</h2>
+        <h2>${window.I18n ? window.I18n.t('exp_calc_title') : '🚌 Visayas Scout Expedition Transportation Calculator'}</h2>
         <p class="text-muted">Estimate group travel expenses for buses, 14-seater van convoys, equipment trucks, and RoRo ferry tickets across the Visayas.</p>
 
         <div class="calculator-form mt-3">
@@ -777,7 +777,7 @@ const ExpeditionMapVM = {
   renderPermitsTab() {
     return `
       <div class="glass-card permits-guide-card">
-        <h2>📜 Philippine Camping Permits & Government Clearances Guide</h2>
+        <h2>${window.I18n ? window.I18n.t('exp_permits_title') : '📜 Philippine Camping Permits & Government Clearances Guide'}</h2>
         <p class="text-muted">Every scout troop camping in the Philippines must comply with official BSP guidelines, Department of Education travel safety orders, and municipal ordinances.</p>
 
         <div class="permits-grid mt-3">
