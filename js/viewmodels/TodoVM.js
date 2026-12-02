@@ -17,9 +17,65 @@ const TodoVM = {
     this.render();
   },
 
+  _debouncedSearchRender: null,
+
   setSearch(q) {
     this.searchQuery = (q || '').toLowerCase().trim();
-    this.render();
+    if (!this._debouncedSearchRender) {
+      this._debouncedSearchRender = window.Sanitizer
+        ? window.Sanitizer.debounce(() => this.renderTasksOnly(), 250)
+        : (() => this.renderTasksOnly());
+    }
+    this._debouncedSearchRender();
+  },
+
+  renderTasksOnly() {
+    const stack = document.getElementById('todo-list-stack-container');
+    if (!stack) {
+      this.render();
+      return;
+    }
+    const todos = window.scoutState.getState().todos || [];
+    const filtered = todos.filter(t => {
+      if (this.activeCategory !== 'All' && t.category !== this.activeCategory) return false;
+      if (this.searchQuery && !t.title.toLowerCase().includes(this.searchQuery)) return false;
+      return true;
+    });
+    stack.innerHTML = this.renderTodoCardsHtml(filtered);
+  },
+
+  renderTodoCardsHtml(filtered) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    if (filtered.length === 0) {
+      return `
+        <div class="glass-card empty-state-box">
+          <p>No tasks match your filter.</p>
+        </div>
+      `;
+    }
+    return filtered.map(t => `
+      <div class="glass-card todo-item-card ${t.completed ? 'todo-done' : ''}">
+        <div class="todo-main-row">
+          <button class="todo-checkbox-btn" aria-label="Toggle task ${esc(t.title)}" onclick="TodoVM.toggleTask('${esc(t.id)}')">
+            ${t.completed ? '☑️' : '⬜'}
+          </button>
+          <div class="todo-content" onclick="TodoVM.toggleTask('${esc(t.id)}')">
+            <div class="todo-title">${esc(t.title)}</div>
+            <div class="todo-meta">
+              <span class="category-pill">${esc(t.category)}</span>
+              ${t.priority ? `<span class="status-pill ${t.priority === 'High' ? 'status-missing' : 'status-low'}">${esc(t.priority)}</span>` : ''}
+              ${t.assignee ? `<span class="text-muted">👤 ${esc(t.assignee)}</span>` : ''}
+              ${t.deadline ? `<span class="text-muted">📅 ${esc(t.deadline)}</span>` : ''}
+            </div>
+            ${t.notes ? `<div class="todo-notes"><small>${esc(t.notes)}</small></div>` : ''}
+          </div>
+          <div class="todo-actions">
+            <button class="btn btn-sm btn-outline" aria-label="Edit task ${esc(t.title)}" onclick="TodoVM.openEditModal('${esc(t.id)}')">✏️</button>
+            <button class="btn btn-sm btn-icon-danger" aria-label="Delete task ${esc(t.title)}" onclick="TodoVM.deleteTask('${esc(t.id)}')">🗑️</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
   },
 
   render() {
@@ -75,8 +131,12 @@ const TodoVM = {
 
       <!-- Search -->
       <div class="search-input-wrapper" style="margin-bottom: 0.75rem;">
-        <span class="search-icon">🔍</span>
-        <input type="text" class="input-field" placeholder="Search tasks (e.g., Betadine, Tent, CPR)..." value="${this.searchQuery}" oninput="TodoVM.setSearch(this.value)">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input type="text" id="todo-search-input" class="input-field"
+          aria-label="Search camping preparation tasks"
+          placeholder="Search tasks (e.g., Betadine, Tent, CPR)..."
+          value="${window.Sanitizer ? window.Sanitizer.escapeHtml(this.searchQuery) : this.searchQuery}"
+          oninput="TodoVM.setSearch(this.value)">
       </div>
 
       <!-- Category Tabs -->
@@ -89,34 +149,8 @@ const TodoVM = {
       </div>
 
       <!-- Tasks List -->
-      <div class="todo-list-stack">
-        ${filtered.length === 0 ? `
-          <div class="glass-card empty-state-box">
-            <p>No tasks match your filter.</p>
-          </div>
-        ` : filtered.map(t => `
-          <div class="glass-card todo-item-card ${t.completed ? 'todo-done' : ''}">
-            <div class="todo-main-row">
-              <button class="todo-checkbox-btn" aria-label="Toggle task" onclick="TodoVM.toggleTask('${t.id}')">
-                ${t.completed ? '☑️' : '⬜'}
-              </button>
-              <div class="todo-content" onclick="TodoVM.toggleTask('${t.id}')">
-                <div class="todo-title">${t.title}</div>
-                <div class="todo-meta">
-                  <span class="category-pill">${t.category}</span>
-                  ${t.priority ? `<span class="status-pill ${t.priority === 'High' ? 'status-missing' : 'status-low'}">${t.priority}</span>` : ''}
-                  ${t.assignee ? `<span class="text-muted">👤 ${t.assignee}</span>` : ''}
-                  ${t.deadline ? `<span class="text-muted">📅 ${t.deadline}</span>` : ''}
-                </div>
-                ${t.notes ? `<div class="todo-notes"><small>${t.notes}</small></div>` : ''}
-              </div>
-              <div class="todo-actions">
-                <button class="btn btn-sm btn-outline" onclick="TodoVM.openEditModal('${t.id}')">✏️</button>
-                <button class="btn btn-sm btn-icon-danger" onclick="TodoVM.deleteTask('${t.id}')">🗑️</button>
-              </div>
-            </div>
-          </div>
-        `).join('')}
+      <div class="todo-list-stack" id="todo-list-stack-container">
+        ${this.renderTodoCardsHtml(filtered)}
       </div>
     `;
   },
@@ -222,13 +256,14 @@ const TodoVM = {
 
   handleSubmit(event, todoId) {
     event.preventDefault();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
     const payload = {
-      title: document.getElementById('td-title').value.trim(),
+      title: clean(document.getElementById('td-title').value, 160),
       category: document.getElementById('td-category').value,
       priority: document.getElementById('td-priority').value,
       assignee: document.getElementById('td-assignee').value,
       deadline: document.getElementById('td-deadline').value,
-      notes: document.getElementById('td-notes').value.trim()
+      notes: clean(document.getElementById('td-notes').value, 240)
     };
 
     if (!payload.title) return;

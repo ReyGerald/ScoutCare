@@ -75,16 +75,19 @@ const CampingVM = {
         <h3>⛈️ PAGASA Weather & Destination Check</h3>
         <div class="form-row-2" style="margin-top:8px;">
           <div class="form-group">
-            <label class="form-label">PH Camping Destination</label>
-            <select class="input-field" onchange="CampingVM.updateLocation(this.value)">
+            <label class="form-label" for="camping-loc-select">PH Camping Destination</label>
+            <select id="camping-loc-select" class="input-field" onchange="CampingVM.updateLocation(this.value)">
+              ${campout.location && !(window.PH_CAMPING_LOCATIONS || []).some(loc => loc.name === campout.location) ? `
+                <option value="${window.Sanitizer ? window.Sanitizer.escapeHtml(campout.location) : campout.location}" selected>${window.Sanitizer ? window.Sanitizer.escapeHtml(campout.location) : campout.location} (Expedition Sync)</option>
+              ` : ''}
               ${(window.PH_CAMPING_LOCATIONS || []).map(loc => `
                 <option value="${loc.name}" ${campout.location === loc.name ? 'selected' : ''}>${loc.name}</option>
               `).join('')}
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">PAGASA Wind Signal</label>
-            <select class="input-field" onchange="CampingVM.updateSignal(this.value)">
+            <label class="form-label" for="camping-sig-select">PAGASA Wind Signal</label>
+            <select id="camping-sig-select" class="input-field" onchange="CampingVM.updateSignal(this.value)">
               <option value="0" ${campout.pagasaSignal == 0 ? 'selected' : ''}>No Signal (Normal)</option>
               <option value="1" ${campout.pagasaSignal == 1 ? 'selected' : ''}>Signal No. 1</option>
               <option value="2" ${campout.pagasaSignal == 2 ? 'selected' : ''}>Signal No. 2</option>
@@ -101,7 +104,7 @@ const CampingVM = {
           </div>
         ` : ''}
 
-        <div class="alert-box" style="background: ${sigInfo.color}22; border-left: 4px solid ${sigInfo.color}; color: #FFF;">
+        <div class="alert-box" style="background: ${sigInfo.color}22; border-left: 4px solid ${sigInfo.color}; color: var(--text-primary);">
           <span>🌪️</span>
           <div>
             <strong>${sigInfo.title}:</strong>
@@ -117,22 +120,22 @@ const CampingVM = {
 
         <div class="calc-inputs-grid" style="margin-top:10px;">
           <div class="form-group">
-            <label class="form-label">Air Temperature (°C):</label>
+            <label class="form-label" for="hi-temp-range">Air Temperature (°C):</label>
             <div class="range-with-val">
-              <input type="range" min="24" max="42" step="1" value="${this.tempC}" oninput="CampingVM.updateTemp(this.value)">
-              <span class="range-display-val">${this.tempC}°C</span>
+              <input id="hi-temp-range" type="range" min="24" max="42" step="1" value="${this.tempC}" oninput="CampingVM.updateTemp(this.value)">
+              <span class="range-display-val" id="hi-temp-val">${this.tempC}°C</span>
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">Relative Humidity (%):</label>
+            <label class="form-label" for="hi-hum-range">Relative Humidity (%):</label>
             <div class="range-with-val">
-              <input type="range" min="30" max="95" step="5" value="${this.humidityPct}" oninput="CampingVM.updateHumidity(this.value)">
-              <span class="range-display-val">${this.humidityPct}%</span>
+              <input id="hi-hum-range" type="range" min="30" max="95" step="5" value="${this.humidityPct}" oninput="CampingVM.updateHumidity(this.value)">
+              <span class="range-display-val" id="hi-hum-val">${this.humidityPct}%</span>
             </div>
           </div>
         </div>
 
-        <div class="heat-index-result" style="border-left: 5px solid ${hiBand.color}; background: ${hiBand.color}20;">
+        <div id="heat-index-result-box" class="heat-index-result" style="border-left: 5px solid ${hiBand.color}; background: ${hiBand.color}20;" aria-live="polite">
           <div class="hi-number" style="color: ${hiBand.color};">${hi}°C</div>
           <div>
             <span class="status-pill" style="background:${hiBand.color}; color:#000;">${hiBand.level}</span>
@@ -191,14 +194,37 @@ const CampingVM = {
     `;
   },
 
+  updateHeatIndexBoxOnly() {
+    const tempEl = document.getElementById('hi-temp-val');
+    const humEl = document.getElementById('hi-hum-val');
+    const box = document.getElementById('heat-index-result-box');
+    if (tempEl) tempEl.textContent = `${this.tempC}°C`;
+    if (humEl) humEl.textContent = `${this.humidityPct}%`;
+    if (!box) {
+      this.render();
+      return;
+    }
+    const hi = this.calculateHeatIndexC(this.tempC, this.humidityPct);
+    const hiBand = this.getHeatIndexBand(hi);
+    box.style.borderLeftColor = hiBand.color;
+    box.style.background = `${hiBand.color}20`;
+    box.innerHTML = `
+      <div class="hi-number" style="color: ${hiBand.color};">${hi}°C</div>
+      <div>
+        <span class="status-pill" style="background:${hiBand.color}; color:#000;">${hiBand.level}</span>
+        <p style="margin-top:4px; font-size:0.85rem;">${hiBand.advice}</p>
+      </div>
+    `;
+  },
+
   updateTemp(val) {
     this.tempC = parseInt(val, 10);
-    this.render();
+    this.updateHeatIndexBoxOnly();
   },
 
   updateHumidity(val) {
     this.humidityPct = parseInt(val, 10);
-    this.render();
+    this.updateHeatIndexBoxOnly();
   },
 
   updateLocation(loc) {

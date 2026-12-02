@@ -181,11 +181,12 @@ const MedicineVM = {
     return `
       <div class="today-doses-list">
         ${events.map(ev => {
+          const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
           let statusBadge = '';
           let cardClass = '';
 
           if (ev.status === 'taken') {
-            statusBadge = `<span class="status-pill status-taken">✅ Taken at ${ev.log ? ev.log.recordedTime.split(' ')[1] : ''}</span>`;
+            statusBadge = `<span class="status-pill status-taken">✅ Taken at ${ev.log ? esc(ev.log.recordedTime.split(' ')[1]) : ''}</span>`;
             cardClass = 'dose-card-taken';
           } else if (ev.status === 'skipped') {
             statusBadge = `<span class="status-pill status-skipped">⏸️ Skipped</span>`;
@@ -197,31 +198,31 @@ const MedicineVM = {
             statusBadge = `<span class="status-pill status-due">⏰ DUE NOW</span>`;
             cardClass = 'dose-card-due';
           } else {
-            statusBadge = `<span class="status-pill status-upcoming">Upcoming ${ev.timeOnly}</span>`;
+            statusBadge = `<span class="status-pill status-upcoming">Upcoming ${esc(ev.timeOnly)}</span>`;
           }
 
           return `
             <div class="glass-card dose-item-card ${cardClass}">
               <div class="dose-card-header">
-                <div class="dose-time-pill">🕒 ${ev.timeOnly}</div>
+                <div class="dose-time-pill">🕒 ${esc(ev.timeOnly)}</div>
                 <div>${statusBadge}</div>
               </div>
 
               <div class="dose-med-title-row">
-                <h3 class="dose-med-name">${ev.medicineName}</h3>
-                <span class="dose-dosage-tag">${ev.dosage}</span>
+                <h3 class="dose-med-name">${esc(ev.medicineName)}</h3>
+                <span class="dose-dosage-tag">${esc(ev.dosage)}</span>
               </div>
 
               <div class="dose-instructions-box">
-                <p><strong>Instructions:</strong> ${ev.instructions}</p>
+                <p><strong>Instructions:</strong> ${esc(ev.instructions)}</p>
                 <div class="dose-meta-inline">
                   <span class="meta-tag">${ev.withFood ? '🍽️ With food' : '💧 With water'}</span>
-                  <span class="meta-tag">👨‍⚕️ ${ev.prescriber || 'Physician'}</span>
+                  <span class="meta-tag">👨‍⚕️ ${esc(ev.prescriber || 'Physician')}</span>
                 </div>
                 <!-- OVERDOSE CAUTION #4: Per-medicine max daily dose & interval -->
                 ${ev.maxDailyDose ? `
                   <div class="overdose-med-limit">
-                    <strong>🛑 Max Limit:</strong> ${ev.maxDailyDose} ${ev.minHoursBetweenDoses ? `• Min gap: ${ev.minHoursBetweenDoses}` : ''}
+                    <strong>🛑 Max Limit:</strong> ${esc(ev.maxDailyDose)} ${ev.minHoursBetweenDoses ? `• Min gap: ${esc(ev.minHoursBetweenDoses)}` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -233,14 +234,14 @@ const MedicineVM = {
                   </div>
                 ` : `
                   <div class="dose-action-buttons">
-                    <button class="btn btn-success" onclick="MedicineVM.markDoseTaken('${ev.medicineId}', '${ev.medicineName.replace(/'/g, "\\'")}', '${ev.scheduledTime}')">
+                    <button class="btn btn-success" onclick="MedicineVM.markDoseById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
                       ✅ ${window.I18n ? window.I18n.t('mark_taken') : 'Mark as Taken'}
                     </button>
-                    <button class="btn btn-outline-warning" onclick="MedicineVM.openSkipModal('${ev.medicineId}', '${ev.medicineName.replace(/'/g, "\\'")}', '${ev.scheduledTime}')">
+                    <button class="btn btn-outline-warning" onclick="MedicineVM.openSkipModalById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
                       ⏸️ ${window.I18n ? window.I18n.t('mark_skipped') : 'Skip Dose'}
                     </button>
                     ${ev.status === 'missed' ? `
-                      <button class="btn btn-outline-danger" onclick="MedicineVM.openMissedCautionModal('${ev.medicineId}', '${ev.medicineName.replace(/'/g, "\\'")}', '${ev.scheduledTime}')">
+                      <button class="btn btn-outline-danger" onclick="MedicineVM.openMissedModalById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
                         ❌ Log Missed
                       </button>
                     ` : ''}
@@ -255,6 +256,7 @@ const MedicineVM = {
   },
 
   renderActivePrescriptionsView() {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const medicines = window.scoutState.getState().medicines || [];
     return `
       <div class="prescriptions-list">
@@ -262,22 +264,22 @@ const MedicineVM = {
           <div class="glass-card prescription-card">
             <div class="presc-header">
               <div>
-                <h3>${med.name}</h3>
-                <span class="text-muted">Prescribed by ${med.prescriber || 'Doctor'}</span>
+                <h3>${esc(med.name)}</h3>
+                <span class="text-muted">Prescribed by ${esc(med.prescriber || 'Doctor')}</span>
               </div>
               <span class="status-pill ${med.active ? 'status-ok' : 'status-skipped'}">${med.active ? 'Active' : 'Done'}</span>
             </div>
             <div class="presc-body">
-              <p><strong>Dosage:</strong> ${med.dosage}</p>
-              <p><strong>Instructions:</strong> ${med.instructions}</p>
-              <p><strong>Schedule:</strong> ${(med.scheduleTimes || []).join(', ')}</p>
-              ${med.maxDailyDose ? `<p class="text-warning"><strong>🛑 Max Daily Dose:</strong> ${med.maxDailyDose} (Min gap: ${med.minHoursBetweenDoses || 'per label'})</p>` : ''}
-              ${med.storageWarning ? `<p><strong>🌡️ Storage:</strong> ${med.storageWarning}</p>` : ''}
-              ${med.notes ? `<p class="text-muted"><small>${med.notes}</small></p>` : ''}
+              <p><strong>Dosage:</strong> ${esc(med.dosage)}</p>
+              <p><strong>Instructions:</strong> ${esc(med.instructions)}</p>
+              <p><strong>Schedule:</strong> ${esc((med.scheduleTimes || []).join(', '))}</p>
+              ${med.maxDailyDose ? `<p class="text-warning"><strong>🛑 Max Daily Dose:</strong> ${esc(med.maxDailyDose)} (Min gap: ${esc(med.minHoursBetweenDoses || 'per label')})</p>` : ''}
+              ${med.storageWarning ? `<p><strong>🌡️ Storage:</strong> ${esc(med.storageWarning)}</p>` : ''}
+              ${med.notes ? `<p class="text-muted"><small>${esc(med.notes)}</small></p>` : ''}
             </div>
             <div class="presc-footer">
-              <button class="btn btn-sm btn-outline" onclick="MedicineVM.openEditMedicineModal('${med.id}')">Edit</button>
-              <button class="btn btn-sm btn-icon-danger" onclick="MedicineVM.deletePrescription('${med.id}', '${med.name.replace(/'/g, "\\'")}')">🗑️</button>
+              <button class="btn btn-sm btn-outline" onclick="MedicineVM.openEditMedicineModal('${esc(med.id)}')">Edit</button>
+              <button class="btn btn-sm btn-icon-danger" onclick="MedicineVM.deletePrescription('${esc(med.id)}')">🗑️</button>
             </div>
           </div>
         `).join('')}
@@ -286,6 +288,7 @@ const MedicineVM = {
   },
 
   renderDoseHistoryView() {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const logs = window.scoutState.getState().doseLogs || [];
     return `
       <div class="glass-card">
@@ -295,21 +298,36 @@ const MedicineVM = {
           ${logs.length === 0 ? '<p>No doses logged yet.</p>' : logs.map(l => `
             <div class="history-card-row">
               <div class="history-top">
-                <strong>${l.medicineName}</strong>
-                <span class="status-pill ${l.status === 'taken' ? 'status-taken' : l.status === 'skipped' ? 'status-skipped' : 'status-missed'}">${l.status.toUpperCase()}</span>
+                <strong>${esc(l.medicineName)}</strong>
+                <span class="status-pill ${l.status === 'taken' ? 'status-taken' : l.status === 'skipped' ? 'status-skipped' : 'status-missed'}">${esc(l.status.toUpperCase())}</span>
               </div>
               <div class="history-meta">
-                <span>Scheduled: ${l.scheduledTime}</span> • <span>Recorded: ${l.recordedTime}</span>
+                <span>Scheduled: ${esc(l.scheduledTime)}</span> • <span>Recorded: ${esc(l.recordedTime)}</span>
               </div>
               <div class="history-meta">
                 <span>By: ${l.confirmedBy === 'guardian' ? '🛡️ Guardian' : '⚜️ Scout'}</span>
-                ${l.notes ? ` • <em>${l.notes}</em>` : ''}
+                ${l.notes ? ` • <em>${esc(l.notes)}</em>` : ''}
               </div>
             </div>
           `).join('')}
         </div>
       </div>
     `;
+  },
+
+  markDoseById(medicineId, scheduledTime) {
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    this.markDoseTaken(medicineId, med ? med.name : 'Medicine', scheduledTime);
+  },
+
+  openSkipModalById(medicineId, scheduledTime) {
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    this.openSkipModal(medicineId, med ? med.name : 'Medicine', scheduledTime);
+  },
+
+  openMissedModalById(medicineId, scheduledTime) {
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    this.openMissedCautionModal(medicineId, med ? med.name : 'Medicine', scheduledTime);
   },
 
   markDoseTaken(medicineId, medicineName, scheduledTime) {
@@ -326,12 +344,13 @@ const MedicineVM = {
 
   // OVERDOSE CAUTION #2: Missed Dose Popup Warning
   openMissedCautionModal(medicineId, medicineName, scheduledTime) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const modalHtml = `
       <div class="modal-overlay" id="missed-modal">
         <div class="modal-card glass-modal">
           <div class="modal-header">
             <h3>⚠️ ${window.I18n ? window.I18n.t('missed_dose') : 'Missed Dose'}</h3>
-            <button class="modal-close" onclick="MedicineVM.closeModal('missed-modal')">✕</button>
+            <button class="modal-close" aria-label="Close" onclick="MedicineVM.closeModal('missed-modal')">✕</button>
           </div>
           <div class="alert-box alert-emergency">
             <div>
@@ -342,7 +361,7 @@ const MedicineVM = {
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" onclick="MedicineVM.closeModal('missed-modal')">Cancel</button>
-            <button class="btn btn-danger" onclick="MedicineVM.confirmMissedDose('${medicineId}', '${medicineName.replace(/'/g, "\\'")}', '${scheduledTime}')">
+            <button class="btn btn-danger" onclick="MedicineVM.confirmMissedById('${esc(medicineId)}', '${esc(scheduledTime)}')">
               I Understand — Record Missed Dose
             </button>
           </div>
@@ -350,6 +369,11 @@ const MedicineVM = {
       </div>
     `;
     document.getElementById('modal-container').innerHTML = modalHtml;
+  },
+
+  confirmMissedById(medicineId, scheduledTime) {
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    this.confirmMissedDose(medicineId, med ? med.name : 'Medicine', scheduledTime);
   },
 
   confirmMissedDose(medicineId, medicineName, scheduledTime) {
@@ -366,12 +390,13 @@ const MedicineVM = {
 
   // OVERDOSE CAUTION #3: Skip Dose Form Warning
   openSkipModal(medicineId, medicineName, scheduledTime) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const modalHtml = `
       <div class="modal-overlay" id="skip-modal">
         <div class="modal-card glass-modal">
           <div class="modal-header">
             <h3>Record Skipped Dose</h3>
-            <button class="modal-close" onclick="MedicineVM.closeModal('skip-modal')">✕</button>
+            <button class="modal-close" aria-label="Close" onclick="MedicineVM.closeModal('skip-modal')">✕</button>
           </div>
           <div class="alert-box alert-warning">
             <span>⚠️</span>
@@ -379,9 +404,9 @@ const MedicineVM = {
               <strong>Safety Reminder:</strong> Never take two doses at once later! If you are skipping because you feel sick, dizzy, or had an allergic reaction, tell your Guardian or Kuya/Ate Leader immediately.
             </div>
           </div>
-          <form onsubmit="MedicineVM.handleSkipSubmit(event, '${medicineId}', '${medicineName.replace(/'/g, "\\'")}', '${scheduledTime}')">
+          <form onsubmit="MedicineVM.handleSkipSubmit(event, '${esc(medicineId)}', '${esc(scheduledTime)}')">
             <div class="form-group">
-              <label class="form-label">Reason for skipping ${medicineName}: *</label>
+              <label class="form-label" for="skip-reason">Reason for skipping ${esc(medicineName)}: *</label>
               <select id="skip-reason" class="input-field" required>
                 <option value="Doctor / Guardian directed to pause">Doctor / Guardian directed to pause</option>
                 <option value="Experiencing nausea, dizziness, or reaction">Experiencing nausea, dizziness, or reaction</option>
@@ -390,7 +415,7 @@ const MedicineVM = {
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">Notes</label>
+              <label class="form-label" for="skip-notes">Notes</label>
               <input type="text" id="skip-notes" class="input-field" placeholder="Optional details...">
             </div>
             <div class="modal-footer">
@@ -404,10 +429,13 @@ const MedicineVM = {
     document.getElementById('modal-container').innerHTML = modalHtml;
   },
 
-  handleSkipSubmit(event, medicineId, medicineName, scheduledTime) {
+  handleSkipSubmit(event, medicineId, scheduledTime) {
     event.preventDefault();
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === medicineId);
+    const medicineName = med ? med.name : 'Medicine';
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
     const reason = document.getElementById('skip-reason').value;
-    const notes = document.getElementById('skip-notes').value.trim();
+    const notes = clean(document.getElementById('skip-notes').value, 200);
     window.scoutState.logDose({
       medicineId,
       medicineName,
@@ -508,13 +536,14 @@ const MedicineVM = {
 
   handleMedSubmit(event, medId) {
     event.preventDefault();
-    const name = document.getElementById('med-name').value.trim();
-    const dosage = document.getElementById('med-dosage').value.trim();
-    const prescriber = document.getElementById('med-prescriber').value.trim();
-    const instructions = document.getElementById('med-instructions').value.trim();
-    const maxDailyDose = document.getElementById('med-maxdose').value.trim();
-    const minHoursBetweenDoses = document.getElementById('med-mingap').value.trim();
-    const storageWarning = document.getElementById('med-storage').value.trim();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const name = clean(document.getElementById('med-name').value, 100);
+    const dosage = clean(document.getElementById('med-dosage').value, 60);
+    const prescriber = clean(document.getElementById('med-prescriber').value, 100);
+    const instructions = clean(document.getElementById('med-instructions').value, 220);
+    const maxDailyDose = clean(document.getElementById('med-maxdose').value, 100);
+    const minHoursBetweenDoses = clean(document.getElementById('med-mingap').value, 60);
+    const storageWarning = clean(document.getElementById('med-storage').value, 120);
     const withFood = document.getElementById('med-withfood').value === 'true';
     const timesRaw = document.getElementById('med-times').value;
 
@@ -527,7 +556,7 @@ const MedicineVM = {
       });
 
     if (scheduleTimes.length === 0) {
-      alert('Enter at least one valid HH:MM time.');
+      if (window.App) window.App.showToast('Enter at least one valid HH:MM time (e.g., 08:00, 20:00).', 'warning');
       return;
     }
 
@@ -554,10 +583,12 @@ const MedicineVM = {
     this.closeModal('med-modal');
   },
 
-  deletePrescription(id, name) {
-    if (confirm(`Remove ${name} from active prescriptions?`)) {
+  deletePrescription(id) {
+    const med = (window.scoutState.getState().medicines || []).find(m => m.id === id);
+    const label = med ? med.name : 'this medicine';
+    if (confirm(`Remove "${label}" from active prescriptions?`)) {
       window.scoutState.deleteMedicine(id);
-      if (window.App) window.App.showToast(`Removed ${name}.`, 'info');
+      if (window.App) window.App.showToast(`Removed ${label}.`, 'info');
     }
   },
 

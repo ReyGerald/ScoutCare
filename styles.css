@@ -404,7 +404,7 @@ body {
 .form-group { margin-bottom: 0.85rem; }
 .form-label { display: block; font-size: 0.84rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem; }
 
-.input-field {
+.input-field, .input-select {
   width: 100%;
   min-height: 44px;
   padding: 0.55rem 0.8rem;
@@ -416,17 +416,17 @@ body {
   color: var(--input-text);
 }
 
-.input-field option {
+.input-field option, .input-select option {
   background: #0D3B2E;
   color: #FFF;
 }
 
-[data-theme="light"] .input-field option {
+[data-theme="light"] .input-field option, [data-theme="light"] .input-select option {
   background: #FFF;
   color: #0F291E;
 }
 
-.input-field:focus {
+.input-field:focus, .input-select:focus {
   outline: none;
   border-color: var(--accent-gold);
 }
@@ -1412,4 +1412,359 @@ body {
 
 .permit-card li {
   margin-bottom: 6px;
+}
+
+[data-theme="light"] .btn-outline-light { color: var(--text-primary); border-color: var(--glass-border); }
+[data-theme="light"] .exp-tab-btn { background: rgba(15, 41, 30, 0.06); border-color: rgba(15, 41, 30, 0.15); color: #1e293b; }
+[data-theme="light"] .exp-tab-btn.active { background: #059669; color: #fff; }
+[data-theme="light"] .detail-box, [data-theme="light"] .glass-inset { background: rgba(15, 41, 30, 0.05); border-color: rgba(15, 41, 30, 0.12); }
+[data-theme="light"] .transport-grid, [data-theme="light"] .j-row, [data-theme="light"] .permit-card ul, [data-theme="light"] .meta-tag { color: #1e293b; }
+[data-theme="light"] .meta-tag { background: rgba(15, 41, 30, 0.08); }
+
+/* ==========================================================================
+   PHASE 1: DESKTOP SIDEBAR, INFINIX GT 20 PRO MOBILE, BOTTOM SHEETS, ACCESSIBILITY
+   ========================================================================== */
+
+/* Keyboard Focus Accessibility */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.w-100 { width: 100%; }
+
+/* Demo Mode Public Notice */
+.demo-host-pill {
+  background: rgba(56, 189, 248, 0.2);
+  color: #BAE6FD;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 12px;
+}
+
+.demo-mode-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.9rem;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 0.8rem;
+}
+
+.demo-mode-notice strong { display: block; color: #E0F2FE; font-size: 0.82rem; }
+.demo-mode-notice small { color: var(--text-secondary); }
+[data-theme="light"] .demo-mode-notice strong { color: #0369A1; }
+
+/* Workspace Flex Container & Desktop Sidebar */
+.app-workspace-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.desktop-sidebar {
+  display: none;
+}
+
+/* Floating Non-Blocking Install & Update Banners */
+.floating-banner-card {
+  position: fixed;
+  bottom: 76px;
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
+  max-width: 440px;
+  background: rgba(11, 46, 35, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(82, 183, 136, 0.55);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  padding: 0.75rem 0.9rem;
+  z-index: 950;
+  animation: slideUpBanner 0.25s ease-out;
+}
+
+.floating-banner-card[hidden] { display: none !important; }
+.sw-update-card { border-color: var(--accent-gold); bottom: 138px; }
+[data-theme="light"] .floating-banner-card { background: rgba(255, 255, 255, 0.97); color: #0F291E; }
+
+.floating-banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.floating-banner-icon { font-size: 1.5rem; flex-shrink: 0; }
+.floating-banner-text { flex: 1; min-width: 0; }
+.floating-banner-text strong { display: block; font-size: 0.88rem; }
+.floating-banner-text small { display: block; font-size: 0.74rem; color: var(--text-muted); }
+.floating-banner-actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+
+@keyframes slideUpBanner {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 6-item Mobile Bottom Nav Fit (320px -> 767px incl. Infinix GT 20 Pro) */
+.bottom-nav-item { min-width: 48px; padding: 0.35rem 0.25rem; min-height: 48px; }
+.bottom-nav-item .nav-label { font-size: 0.68rem; }
+
+/* Default: Full Responsive Native App Below 1024px (Mobile & Tablet) */
+@media (max-width: 1023px) {
+  .app-host-header,
+  .phone-status-bar {
+    display: none !important;
+  }
+
+  .device-viewport-outer {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .device-frame.fullscreen-mode,
+  .device-frame.mobile-frame-mode {
+    max-width: 100%;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .phone-scroll-content {
+    padding: 0.85rem 0.85rem 1.4rem;
+  }
+}
+
+/* Tablet Layout Adjustments (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .dashboard-desktop-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem;
+    align-items: stretch;
+  }
+  .dashboard-desktop-grid > .glass-card { margin-bottom: 0; }
+  .dashboard-desktop-grid { margin-bottom: 0.9rem; }
+}
+
+/* Desktop Web Dashboard Layout (>= 1024px) */
+@media (min-width: 1024px) {
+  .device-frame.fullscreen-mode {
+    width: calc(100vw - 2rem);
+    max-width: 1400px;
+    height: calc(100vh - 76px);
+    min-height: 620px;
+    border-radius: var(--radius-lg);
+  }
+
+  /* Hide redundant mobile bars when Desktop Sidebar is visible */
+  .device-frame.fullscreen-mode .phone-app-header,
+  .device-frame.fullscreen-mode .bottom-nav-bar {
+    display: none;
+  }
+
+  .device-frame.fullscreen-mode .desktop-sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 256px;
+    flex-shrink: 0;
+    background: rgba(7, 29, 22, 0.65);
+    backdrop-filter: blur(18px);
+    border-right: 1px solid var(--glass-border);
+    padding: 0.9rem 0.75rem;
+    overflow-y: auto;
+  }
+
+  [data-theme="light"] .device-frame.fullscreen-mode .desktop-sidebar {
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .sidebar-brand-card {
+    padding: 0.6rem 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--glass-border);
+    margin-bottom: 0.75rem;
+  }
+
+  .sidebar-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .sidebar-crest { font-size: 1.65rem; }
+  .sidebar-brand-row strong { display: block; font-size: 1rem; line-height: 1.1; }
+  .sidebar-brand-row small { color: var(--text-muted); font-size: 0.74rem; }
+
+  .sidebar-demo-tag {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.16);
+    color: #BAE6FD;
+  }
+  [data-theme="light"] .sidebar-demo-tag { color: #0369A1; }
+
+  .sidebar-nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .sidebar-nav-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    padding: 0.62rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    min-height: 42px;
+  }
+
+  .sidebar-nav-btn:hover {
+    background: var(--glass-bg-hover);
+    color: var(--text-primary);
+  }
+
+  .sidebar-nav-btn.active {
+    background: rgba(82, 183, 136, 0.22);
+    border-color: rgba(82, 183, 136, 0.5);
+    color: var(--accent-sun);
+  }
+
+  [data-theme="light"] .sidebar-nav-btn.active {
+    color: #065F46;
+    background: rgba(5, 150, 105, 0.16);
+  }
+
+  .sidebar-footer-cta {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--glass-border);
+  }
+
+  .device-frame.fullscreen-mode .phone-scroll-content {
+    padding: 1.35rem 1.65rem;
+  }
+
+  /* Multi-Column Desktop Grids */
+  .device-frame.fullscreen-mode .dashboard-desktop-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    align-items: stretch;
+  }
+  .device-frame.fullscreen-mode .dashboard-desktop-grid > .glass-card {
+    margin-bottom: 0;
+  }
+
+  .device-frame.fullscreen-mode .dashboard-metrics-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* Map + Destination Details Side-by-Side on Desktop */
+  .device-frame.fullscreen-mode .expedition-map-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .device-frame.fullscreen-mode .map-viewport {
+    height: 490px;
+  }
+
+  /* Non-blocking bottom-right desktop toasts & banners */
+  .toast-stack {
+    left: auto;
+    right: 24px;
+    bottom: 24px;
+    max-width: 380px;
+  }
+
+  .floating-banner-card {
+    left: auto;
+    right: 24px;
+    bottom: 24px;
+    max-width: 410px;
+  }
+  .sw-update-card { bottom: 96px; }
+}
+
+/* Mobile (< 768px): Bottom-Sheet Dialogs + Stacked Spotlight Details */
+@media (max-width: 767px) {
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(3px);
+  }
+
+  .modal-card {
+    max-width: 100%;
+    width: 100%;
+    max-height: 82vh;
+    border-radius: 22px 22px 0 0;
+    padding: 0.75rem 1.05rem calc(1.1rem + env(safe-area-inset-bottom));
+    animation: slideUpSheet 0.24s ease-out;
+  }
+
+  .modal-card::before {
+    content: "";
+    display: block;
+    width: 42px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.35);
+    margin: 0 auto 0.65rem auto;
+  }
+
+  [data-theme="light"] .modal-card::before {
+    background: rgba(15, 41, 30, 0.25);
+  }
+
+  .spotlight-details-grid,
+  .hazards-grid,
+  .dos-and-donts-grid,
+  .form-row-2,
+  .form-row-3,
+  .backup-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes slideUpSheet {
+  from { opacity: 0; transform: translateY(36px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Compact Floating Modals on Tablet/Desktop (>= 768px) */
+@media (min-width: 768px) {
+  .modal-overlay {
+    backdrop-filter: blur(4px);
+    background: rgba(0, 0, 0, 0.52);
+  }
+  .modal-card {
+    max-width: 520px;
+    max-height: 82vh;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55);
+  }
 }

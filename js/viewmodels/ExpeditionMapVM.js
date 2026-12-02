@@ -41,29 +41,72 @@ const ExpeditionMapVM = {
 
   setProvince(prov) {
     this.selectedProvince = prov;
-    this.render();
+    this.renderDynamicContentOnly();
   },
 
   setType(type) {
     this.selectedType = type;
-    this.render();
+    this.renderDynamicContentOnly();
   },
+
+  _debouncedSearchRender: null,
 
   setSearch(q) {
     this.searchQuery = q;
+    const clearBtn = document.getElementById('expedition-clear-search');
+    if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+    if (!this._debouncedSearchRender) {
+      this._debouncedSearchRender = window.Sanitizer
+        ? window.Sanitizer.debounce(() => this.renderDynamicContentOnly(), 250)
+        : (() => this.renderDynamicContentOnly());
+    }
+    this._debouncedSearchRender();
+  },
+
+  clearSearch() {
+    this.searchQuery = '';
+    const input = document.getElementById('expedition-search-input');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    const clearBtn = document.getElementById('expedition-clear-search');
+    if (clearBtn) clearBtn.style.display = 'none';
+    this.renderDynamicContentOnly();
+  },
+
+  resetAllFilters() {
+    this.selectedProvince = 'all';
+    this.selectedType = 'all';
+    this.searchQuery = '';
+    this.render();
+  },
+
+  toggleOfflineVectorView() {
+    this.isOfflineMode = !this.isOfflineMode;
     this.render();
   },
 
   selectDestination(id) {
     this.selectedDestinationId = id;
-    this.render();
-    if (this.activeTab === 'map' && this.mapInstance && window.L) {
+    const spotlightEl = document.getElementById('expedition-spotlight-container');
+    if (this.activeTab === 'map' && spotlightEl) {
       const dest = window.VisayasDirectory.getDestinationById(id);
       if (dest) {
-        this.mapInstance.setView([dest.coordinates.lat, dest.coordinates.lng], 13);
+        const currentCampoutName = window.scoutState.getState().campoutInfo?.title || '';
+        const isCurrentCampout = currentCampoutName.toLowerCase() === dest.name.toLowerCase();
+        spotlightEl.innerHTML = this.renderDestinationSpotlightCard(dest, isCurrentCampout);
+        if (this.mapInstance && window.L) {
+          this.mapInstance.setView([dest.coordinates.lat, dest.coordinates.lng], 12);
+        } else if (this.isOfflineMode || !window.L) {
+          const mapContainer = document.getElementById('visayas-leaflet-map');
+          const filtered = window.VisayasDirectory.filterDestinations(this.selectedProvince, this.selectedType, this.searchQuery);
+          if (mapContainer) this.renderOfflineVectorMap(mapContainer, filtered);
+        }
+        return;
       }
     }
-    // Scroll selected card into view if in directory mode
+    this.render();
     const el = document.getElementById(`dest-card-${id}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
@@ -73,43 +116,44 @@ const ExpeditionMapVM = {
     if (!dest) return;
 
     const state = window.scoutState.getState();
-    state.campoutInfo.name = dest.name;
-    state.campoutInfo.location = `${dest.municipality}, ${dest.province}`;
-    state.campoutInfo.hazards = dest.hazards || [];
+    window.scoutState.updateCampoutInfo({
+      title: dest.name,
+      location: `${dest.municipality}, ${dest.province}`,
+      hazards: dest.hazards || []
+    });
 
     // Auto-add customized destination preparation tasks if not already present
-    const existingTitles = new Set((state.todoTasks || []).map(t => t.text.toLowerCase()));
+    const existingTitles = new Set((state.todos || []).map(t => (t.title || '').toLowerCase()));
     const customTasks = [
-      { text: `Obtain ${dest.clearanceType}-Clearance for ${dest.name}`, category: "prep", priority: "high" },
-      { text: `Pre-register with ${dest.medical.mdrrmoOffice} (${dest.medical.mdrrmoContact})`, category: "safety", priority: "high" },
-      { text: `Map evacuation route to ${dest.medical.nearestHospital} (${dest.medical.distanceKm} km, ~${dest.medical.drivingMins} mins)`, category: "safety", priority: "high" },
-      { text: `Check water potability requirement (${dest.waterPotability})`, category: "equipment", priority: "medium" }
+      { title: `Obtain ${dest.clearanceType}-Clearance for ${dest.name}`, category: "Scout Training and Preparation", priority: "High" },
+      { title: `Pre-register with ${dest.medical.mdrrmoOffice} (${dest.medical.mdrrmoContact})`, category: "First Aid Preparation", priority: "High" },
+      { title: `Map evacuation route to ${dest.medical.nearestHospital} (${dest.medical.distanceKm} km, ~${dest.medical.drivingMins} mins)`, category: "First Aid Preparation", priority: "High" },
+      { title: `Check water potability requirement (${dest.waterPotability})`, category: "Food and Water", priority: "Medium" }
     ];
 
     if (dest.signalStrength === 'none') {
-      customTasks.push({ text: `Pack VHF two-way radios & test batteries (Dead Zone Alert)`, category: "equipment", priority: "high" });
+      customTasks.push({ title: `Pack VHF two-way radios & test batteries (Dead Zone Alert)`, category: "Camping Equipment", priority: "High" });
     }
 
     customTasks.forEach(task => {
-      if (!existingTitles.has(task.text.toLowerCase())) {
-        state.todoTasks.push({
-          id: `task-sync-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          text: task.text,
+      if (!existingTitles.has(task.title.toLowerCase())) {
+        window.scoutState.addTodo({
+          title: task.title,
           category: task.category,
           priority: task.priority,
-          completed: false
+          assignee: state.currentUser?.name || 'Self',
+          notes: `Auto-synced from ${dest.name} (${dest.province}) expedition plan.`
         });
       }
     });
 
-    window.scoutState.save();
     window.DashboardVM.render();
 
     // Play celebration audio feedback
     if (window.AudioEngine) window.AudioEngine.playSuccessFanfare();
 
     // Show toast confirmation
-    window.App.showToast(`⛺ "${dest.name}" is now set as your Upcoming Campout! Synchronized with Dashboard & Checklist.`);
+    window.App.showToast(`⛺ "${dest.name}" set as Upcoming Campout! Synced with Dashboard & To-Do List.`, 'success');
     this.render();
   },
 
@@ -138,9 +182,31 @@ const ExpeditionMapVM = {
     };
   },
 
+  _debouncedCalcRender: null,
+
   updateTransportInput(field, val) {
     this.transportInputs[field] = val;
-    this.render();
+    if (!this._debouncedCalcRender) {
+      this._debouncedCalcRender = window.Sanitizer
+        ? window.Sanitizer.debounce(() => this.renderCalculatorResultOnly(), 150)
+        : (() => this.renderCalculatorResultOnly());
+    }
+    this._debouncedCalcRender();
+  },
+
+  renderCalculatorResultOnly() {
+    const resBox = document.getElementById('calc-result-container');
+    if (!resBox) {
+      this.renderDynamicContentOnly();
+      return;
+    }
+    const b = this.calculateTransportBudget();
+    const p = this.transportInputs;
+    const vanLbl = document.getElementById('calc-van-count-text');
+    if (vanLbl) {
+      vanLbl.textContent = `Use Private Vans (${b.vanCount} van(s) needed for ${b.totalPax} pax)`;
+    }
+    resBox.innerHTML = this.renderCalculatorResultInner(b, p);
   },
 
   exportDirectoryCSV() {
@@ -179,19 +245,69 @@ const ExpeditionMapVM = {
     window.App.showToast("📄 Visayas Destinations Directory exported to CSV!");
   },
 
-  render() {
-    const container = document.getElementById('expedition-view');
-    if (!container) return;
+  getFilteredJamboreeVenues() {
+    const venues = window.VisayasDirectory.getAllCandidateVenues();
+    const prov = (this.selectedProvince || 'all').toLowerCase();
+    const q = (this.searchQuery || '').trim().toLowerCase();
 
-    const currentCampoutName = window.scoutState.getState().campoutInfo?.name || '';
+    return venues.filter(v => {
+      const matchProv = prov === 'all' || v.province.toLowerCase() === prov;
+      const matchQuery = !q ||
+        v.name.toLowerCase().includes(q) ||
+        v.municipality.toLowerCase().includes(q) ||
+        v.province.toLowerCase().includes(q) ||
+        v.type.toLowerCase().includes(q) ||
+        v.nearestHospital.toLowerCase().includes(q);
+      return matchProv && matchQuery;
+    });
+  },
+
+  renderDynamicContentOnly() {
+    const dynContainer = document.getElementById('expedition-dynamic-content');
+    if (!dynContainer) {
+      this.render();
+      return;
+    }
+
+    const currentCampoutName = window.scoutState.getState().campoutInfo?.title || '';
     const filteredDestinations = window.VisayasDirectory.filterDestinations(
       this.selectedProvince,
       this.selectedType,
       this.searchQuery
     );
+    const filteredVenues = this.getFilteredJamboreeVenues();
 
     const activeDest = window.VisayasDirectory.getDestinationById(this.selectedDestinationId) || filteredDestinations[0] || VISAYAS_DESTINATIONS[0];
-    const isCurrentCampout = currentCampoutName.toLowerCase() === activeDest.name.toLowerCase();
+    const isCurrentCampout = activeDest && currentCampoutName.toLowerCase() === activeDest.name.toLowerCase();
+
+    const dirBadge = document.getElementById('expedition-dir-count');
+    if (dirBadge) dirBadge.textContent = filteredDestinations.length;
+
+    const jamBadge = document.getElementById('expedition-jamboree-count');
+    if (jamBadge) jamBadge.textContent = filteredVenues.length;
+
+    dynContainer.innerHTML = this.renderTabContent(activeDest, isCurrentCampout, filteredDestinations);
+
+    if (this.activeTab === 'map') {
+      setTimeout(() => this.setupMapOrFallback(filteredDestinations), 40);
+    }
+  },
+
+  render() {
+    const container = document.getElementById('expedition-view');
+    if (!container) return;
+
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const currentCampoutName = window.scoutState.getState().campoutInfo?.title || '';
+    const filteredDestinations = window.VisayasDirectory.filterDestinations(
+      this.selectedProvince,
+      this.selectedType,
+      this.searchQuery
+    );
+    const filteredVenues = this.getFilteredJamboreeVenues();
+
+    const activeDest = window.VisayasDirectory.getDestinationById(this.selectedDestinationId) || filteredDestinations[0] || VISAYAS_DESTINATIONS[0];
+    const isCurrentCampout = activeDest && currentCampoutName.toLowerCase() === activeDest.name.toLowerCase();
 
     container.innerHTML = `
       <!-- Expedition Top Bar -->
@@ -202,7 +318,7 @@ const ExpeditionMapVM = {
           <p class="screen-subtitle">48 Main Destinations • 30 Jamboree Candidates • 100% Offline Emergency Directory</p>
         </div>
         <div class="screen-header-actions">
-          <button class="btn btn-sm btn-outline-light" onclick="ExpeditionMapVM.exportDirectoryCSV()" title="Export Directory to CSV">
+          <button class="btn btn-sm btn-outline-light" onclick="ExpeditionMapVM.exportDirectoryCSV()" title="Export Directory to CSV" aria-label="Export Visayas destinations to CSV">
             📥 CSV Export
           </button>
         </div>
@@ -210,7 +326,7 @@ const ExpeditionMapVM = {
 
       <!-- Offline Status Banner -->
       ${this.isOfflineMode ? `
-        <div class="offline-callout-banner glass-card mb-3">
+        <div class="offline-callout-banner glass-card mb-3" role="status">
           <div class="callout-icon">📡</div>
           <div class="callout-body">
             <strong>OFFLINE FIELD MODE ACTIVE</strong>
@@ -220,20 +336,20 @@ const ExpeditionMapVM = {
       ` : ''}
 
       <!-- Expedition Navigation Tabs -->
-      <div class="expedition-tabs mb-3">
-        <button class="exp-tab-btn ${this.activeTab === 'map' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('map')">
+      <div class="expedition-tabs mb-3" role="tablist" aria-label="Expedition Views">
+        <button role="tab" aria-selected="${this.activeTab === 'map'}" class="exp-tab-btn ${this.activeTab === 'map' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('map')">
           🗺️ Interactive Map
         </button>
-        <button class="exp-tab-btn ${this.activeTab === 'directory' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('directory')">
-          📋 48 Destinations (${filteredDestinations.length})
+        <button role="tab" aria-selected="${this.activeTab === 'directory'}" class="exp-tab-btn ${this.activeTab === 'directory' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('directory')">
+          📋 Destinations (<span id="expedition-dir-count">${filteredDestinations.length}</span>)
         </button>
-        <button class="exp-tab-btn ${this.activeTab === 'jamboree' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('jamboree')">
-          🏕️ 30 Jamboree Venues
+        <button role="tab" aria-selected="${this.activeTab === 'jamboree'}" class="exp-tab-btn ${this.activeTab === 'jamboree' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('jamboree')">
+          🏕️ Jamboree Venues (<span id="expedition-jamboree-count">${filteredVenues.length}</span>)
         </button>
-        <button class="exp-tab-btn ${this.activeTab === 'calculator' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('calculator')">
+        <button role="tab" aria-selected="${this.activeTab === 'calculator'}" class="exp-tab-btn ${this.activeTab === 'calculator' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('calculator')">
           🚌 Transport Calculator
         </button>
-        <button class="exp-tab-btn ${this.activeTab === 'permits' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('permits')">
+        <button role="tab" aria-selected="${this.activeTab === 'permits'}" class="exp-tab-btn ${this.activeTab === 'permits' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('permits')">
           📜 Permits & Clearances
         </button>
       </div>
@@ -241,29 +357,35 @@ const ExpeditionMapVM = {
       <!-- Search & Province Filter Bar -->
       <div class="glass-card expedition-filters-card mb-3">
         <div class="search-input-group">
-          <span class="search-icon">🔍</span>
-          <input type="text" class="input-field" placeholder="Search campsites, peaks, falls, hospitals..." 
-            value="${this.searchQuery}" oninput="ExpeditionMapVM.setSearch(this.value)">
-          ${this.searchQuery ? `<button class="btn-clear-search" onclick="ExpeditionMapVM.setSearch('')">✕</button>` : ''}
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="text" id="expedition-search-input" class="input-field"
+            aria-label="Search Visayas campsites, peaks, falls, and hospitals"
+            placeholder="Search campsites, peaks, falls, hospitals..." 
+            value="${esc(this.searchQuery)}" oninput="ExpeditionMapVM.setSearch(this.value)">
+          <button id="expedition-clear-search" class="btn-clear-search" aria-label="Clear search"
+            style="display:${this.searchQuery ? 'block' : 'none'};" onclick="ExpeditionMapVM.clearSearch()">✕</button>
         </div>
 
         <div class="filters-row mt-2">
           <div class="filter-col">
-            <label class="filter-lbl">Province:</label>
-            <select class="input-select" onchange="ExpeditionMapVM.setProvince(this.value)">
-              <option value="all" ${this.selectedProvince === 'all' ? 'selected' : ''}>All 6 Provinces (Visayas)</option>
-              <option value="Cebu" ${this.selectedProvince === 'Cebu' ? 'selected' : ''}>Cebu (8)</option>
-              <option value="Bohol" ${this.selectedProvince === 'Bohol' ? 'selected' : ''}>Bohol (8)</option>
-              <option value="Antique" ${this.selectedProvince === 'Antique' ? 'selected' : ''}>Antique (8)</option>
-              <option value="Negros Oriental" ${this.selectedProvince === 'Negros Oriental' ? 'selected' : ''}>Negros Oriental (8)</option>
-              <option value="Siquijor" ${this.selectedProvince === 'Siquijor' ? 'selected' : ''}>Siquijor (8)</option>
-              <option value="Samar" ${this.selectedProvince === 'Samar' ? 'selected' : ''}>Samar (8)</option>
+            <label class="filter-lbl" for="exp-province-select">Province:</label>
+            <select id="exp-province-select" class="input-select" onchange="ExpeditionMapVM.setProvince(this.value)">
+              <option value="all" ${this.selectedProvince === 'all' ? 'selected' : ''}>All Provinces (Visayas)</option>
+              <option value="Cebu" ${this.selectedProvince === 'Cebu' ? 'selected' : ''}>Cebu (8 sites / 8 venues)</option>
+              <option value="Bohol" ${this.selectedProvince === 'Bohol' ? 'selected' : ''}>Bohol (8 sites / 15 venues)</option>
+              <option value="Antique" ${this.selectedProvince === 'Antique' ? 'selected' : ''}>Antique</option>
+              <option value="Negros Oriental" ${this.selectedProvince === 'Negros Oriental' ? 'selected' : ''}>Negros Oriental</option>
+              <option value="Siquijor" ${this.selectedProvince === 'Siquijor' ? 'selected' : ''}>Siquijor</option>
+              <option value="Samar" ${this.selectedProvince === 'Samar' ? 'selected' : ''}>Samar</option>
+              <option value="Leyte" ${this.selectedProvince === 'Leyte' ? 'selected' : ''}>Leyte (Jamboree Venue)</option>
+              <option value="Iloilo" ${this.selectedProvince === 'Iloilo' ? 'selected' : ''}>Iloilo (Jamboree Venue)</option>
+              <option value="Capiz" ${this.selectedProvince === 'Capiz' ? 'selected' : ''}>Capiz (Jamboree Venue)</option>
             </select>
           </div>
 
           <div class="filter-col">
-            <label class="filter-lbl">Category:</label>
-            <select class="input-select" onchange="ExpeditionMapVM.setType(this.value)">
+            <label class="filter-lbl" for="exp-type-select">Category:</label>
+            <select id="exp-type-select" class="input-select" onchange="ExpeditionMapVM.setType(this.value)">
               <option value="all" ${this.selectedType === 'all' ? 'selected' : ''}>All Categories</option>
               <option value="Scout Camp" ${this.selectedType === 'Scout Camp' ? 'selected' : ''}>Scout Camps</option>
               <option value="Mountain" ${this.selectedType === 'Mountain' ? 'selected' : ''}>Mountains & Peaks</option>
@@ -277,8 +399,10 @@ const ExpeditionMapVM = {
         </div>
       </div>
 
-      <!-- Tab Content Area -->
-      ${this.renderTabContent(activeDest, isCurrentCampout, filteredDestinations)}
+      <!-- Dynamic Tab Content Area (Updated independently without destroying search focus) -->
+      <div id="expedition-dynamic-content">
+        ${this.renderTabContent(activeDest, isCurrentCampout, filteredDestinations)}
+      </div>
     `;
 
     // If map tab is selected, trigger map initialization / vector render
@@ -308,10 +432,15 @@ const ExpeditionMapVM = {
         <!-- Interactive Map Container -->
         <div class="glass-card map-frame-container mb-3">
           <div class="map-view-header">
-            <span class="map-status-pill">
-              ${this.isOfflineMode ? '🔴 Offline Vector Fallback' : '🟢 Interactive Geographic Map'}
+            <span class="map-status-pill" id="map-mode-badge">
+              ${(this.isOfflineMode || !window.L) ? '🔴 Offline Vector Fallback' : '🟢 Interactive Geographic Map'}
             </span>
-            <span class="map-count-pill">${filteredDestinations.length} Sites Pinned</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn btn-sm btn-outline-light" style="padding:2px 8px; font-size:0.7rem;" onclick="ExpeditionMapVM.toggleOfflineVectorView()">
+                ${this.isOfflineMode ? '🌐 Try Online Map' : '📡 Vector Offline View'}
+              </button>
+              <span class="map-count-pill">${filteredDestinations.length} Sites</span>
+            </div>
           </div>
 
           <!-- Leaflet / Vector SVG Container -->
@@ -319,7 +448,9 @@ const ExpeditionMapVM = {
         </div>
 
         <!-- Selected Destination Detail Spotlight Card -->
-        ${this.renderDestinationSpotlightCard(activeDest, isCurrentCampout)}
+        <div id="expedition-spotlight-container">
+          ${this.renderDestinationSpotlightCard(activeDest, isCurrentCampout)}
+        </div>
       </div>
     `;
   },
@@ -435,7 +566,7 @@ const ExpeditionMapVM = {
   },
 
   renderDirectoryTab(filteredDestinations, activeDest) {
-    const currentCampoutName = window.scoutState.getState().campoutInfo?.name || '';
+    const currentCampoutName = window.scoutState.getState().campoutInfo?.title || '';
 
     return `
       <div class="destinations-directory-list">
@@ -494,34 +625,78 @@ const ExpeditionMapVM = {
   },
 
   renderJamboreeTab() {
-    const venues = window.VisayasDirectory.getAllCandidateVenues();
+    const venues = this.getFilteredJamboreeVenues();
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     return `
       <div class="jamboree-venues-view">
         <div class="glass-card mb-3">
-          <h2>🏕️ 30 Candidate Scout Jamboree Venues (Visayas)</h2>
-          <p class="text-muted">Evaluated for large troop gatherings, council camporees, and regional jamborees (500 to 5,000+ Scouts) based on terrain, water security, road access for 40-seater buses, and hospital proximity.</p>
+          <h2>🏕️ Candidate Scout Jamboree Venues (Visayas)</h2>
+          <p class="text-muted">Showing <strong>${venues.length}</strong> of 30 evaluated venues (500 to 5,000+ Scouts) filtered by your selected province and search query.</p>
         </div>
 
-        <div class="jamboree-grid">
-          ${venues.map((v, i) => `
-            <div class="glass-card jamboree-card">
-              <div class="jamboree-card-top">
-                <span class="badge-tag">#${i + 1} • ${v.province}</span>
-                <span class="suitability-pill">Score: <strong>${v.suitabilityScore}/100</strong></span>
+        ${venues.length === 0 ? `
+          <div class="glass-card empty-state-box">
+            <div class="empty-icon">🏕️</div>
+            <h3>No Matching Jamboree Venues</h3>
+            <p class="text-muted">Adjust your Province dropdown or Search query above to view matching jamboree grounds.</p>
+            <button class="btn btn-outline mt-2" onclick="ExpeditionMapVM.resetAllFilters()">Clear All Filters</button>
+          </div>
+        ` : `
+          <div class="jamboree-grid">
+            ${venues.map((v, i) => `
+              <div class="glass-card jamboree-card">
+                <div class="jamboree-card-top">
+                  <span class="badge-tag">#${i + 1} • ${esc(v.province)}</span>
+                  <span class="suitability-pill">Score: <strong>${v.suitabilityScore}/100</strong></span>
+                </div>
+                <h3 class="jamboree-name mt-1">${esc(v.name)}</h3>
+                <p class="jamboree-loc">📍 ${esc(v.municipality)}, ${esc(v.province)}</p>
+                
+                <div class="jamboree-details mt-2">
+                  <div class="j-row">👥 <strong>Capacity:</strong> ${esc(v.capacity)}</div>
+                  <div class="j-row">🚌 <strong>Bus Access:</strong> ${esc(v.busAccess)}</div>
+                  <div class="j-row">🚰 <strong>Water Source:</strong> ${esc(v.waterAccess)}</div>
+                  <div class="j-row">⚡ <strong>Power:</strong> ${esc(v.electricGrid)}</div>
+                  <div class="j-row">🏥 <strong>Hospital:</strong> ${esc(v.nearestHospital)}</div>
+                </div>
               </div>
-              <h3 class="jamboree-name mt-1">${v.name}</h3>
-              <p class="jamboree-loc">📍 ${v.municipality}, ${v.province}</p>
-              
-              <div class="jamboree-details mt-2">
-                <div class="j-row">👥 <strong>Capacity:</strong> ${v.capacity}</div>
-                <div class="j-row">🚌 <strong>Bus Access:</strong> ${v.busAccess}</div>
-                <div class="j-row">🚰 <strong>Water Source:</strong> ${v.waterAccess}</div>
-                <div class="j-row">⚡ <strong>Power:</strong> ${v.electricGrid}</div>
-                <div class="j-row">🏥 <strong>Hospital:</strong> ${v.nearestHospital}</div>
-              </div>
-            </div>
-          `).join('')}
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  },
+
+  renderCalculatorResultInner(b, p) {
+    return `
+      <div class="result-headline">
+        <div>
+          <span class="text-muted">Total Expedition Transport Budget:</span>
+          <h1 class="grand-total-val text-primary">₱${b.grandTotal.toLocaleString()}</h1>
         </div>
+        <div class="text-right">
+          <span class="text-muted">Estimated Cost per Scout:</span>
+          <h2 class="per-scout-val text-warning">₱${b.costPerScout.toLocaleString()}</h2>
+        </div>
+      </div>
+
+      <div class="result-breakdown mt-2">
+        <div class="breakdown-item">
+          <span>Vehicles (${p.useVan ? `${b.vanCount} Van(s)` : 'Ceres Public Bus'}):</span>
+          <strong>₱${(p.useVan ? b.vanTotal : b.busTotal).toLocaleString()}</strong>
+        </div>
+        ${p.useElfTruck ? `
+          <div class="breakdown-item">
+            <span>Troop Equipment / Cookset Truck:</span>
+            <strong>₱${b.elfTotal.toLocaleString()}</strong>
+          </div>
+        ` : ''}
+        ${p.useFerry ? `
+          <div class="breakdown-item">
+            <span>Inter-Island Ferry Tickets (Round Trip):</span>
+            <strong>₱${b.ferryTotal.toLocaleString()}</strong>
+          </div>
+        ` : ''}
       </div>
     `;
   },
@@ -538,36 +713,36 @@ const ExpeditionMapVM = {
         <div class="calculator-form mt-3">
           <div class="calc-row">
             <div class="calc-field">
-              <label>Number of Scouts:</label>
-              <input type="number" class="input-field" value="${p.scoutsCount}" min="1" max="500" 
+              <label for="calc-scouts">Number of Scouts:</label>
+              <input id="calc-scouts" type="number" class="input-field" value="${p.scoutsCount}" min="1" max="500" 
                 oninput="ExpeditionMapVM.updateTransportInput('scoutsCount', this.value)">
             </div>
             <div class="calc-field">
-              <label>Number of Adult Leaders:</label>
-              <input type="number" class="input-field" value="${p.leadersCount}" min="1" max="50" 
+              <label for="calc-leaders">Number of Adult Leaders:</label>
+              <input id="calc-leaders" type="number" class="input-field" value="${p.leadersCount}" min="1" max="50" 
                 oninput="ExpeditionMapVM.updateTransportInput('leadersCount', this.value)">
             </div>
             <div class="calc-field">
-              <label>Camp Duration (Days):</label>
-              <input type="number" class="input-field" value="${p.daysCount}" min="1" max="14" 
+              <label for="calc-days">Camp Duration (Days):</label>
+              <input id="calc-days" type="number" class="input-field" value="${p.daysCount}" min="1" max="14" 
                 oninput="ExpeditionMapVM.updateTransportInput('daysCount', this.value)">
             </div>
           </div>
 
           <div class="calc-row mt-2">
             <div class="calc-field">
-              <label>Public Bus Fare (One-way / person):</label>
-              <input type="number" class="input-field" value="${p.busFareOneWay}" 
+              <label for="calc-bus">Public Bus Fare (One-way / person):</label>
+              <input id="calc-bus" type="number" class="input-field" value="${p.busFareOneWay}" 
                 oninput="ExpeditionMapVM.updateTransportInput('busFareOneWay', this.value)">
             </div>
             <div class="calc-field">
-              <label>Van Rental (Daily rate / 14 pax):</label>
-              <input type="number" class="input-field" value="${p.vanRentPerDay}" 
+              <label for="calc-van">Van Rental (Daily rate / 14 pax):</label>
+              <input id="calc-van" type="number" class="input-field" value="${p.vanRentPerDay}" 
                 oninput="ExpeditionMapVM.updateTransportInput('vanRentPerDay', this.value)">
             </div>
             <div class="calc-field">
-              <label>RoRo / Ferry Ticket (One-way / pax):</label>
-              <input type="number" class="input-field" value="${p.ferryTicketPerHead}" 
+              <label for="calc-ferry">RoRo / Ferry Ticket (One-way / pax):</label>
+              <input id="calc-ferry" type="number" class="input-field" value="${p.ferryTicketPerHead}" 
                 oninput="ExpeditionMapVM.updateTransportInput('ferryTicketPerHead', this.value)">
             </div>
           </div>
@@ -576,7 +751,7 @@ const ExpeditionMapVM = {
             <label class="checkbox-lbl">
               <input type="checkbox" ${p.useVan ? 'checked' : ''} 
                 onchange="ExpeditionMapVM.updateTransportInput('useVan', this.checked)">
-              Use Private Vans (${b.vanCount} van(s) needed for ${b.totalPax} pax)
+              <span id="calc-van-count-text">Use Private Vans (${b.vanCount} van(s) needed for ${b.totalPax} pax)</span>
             </label>
             <label class="checkbox-lbl">
               <input type="checkbox" ${p.useElfTruck ? 'checked' : ''} 
@@ -591,37 +766,9 @@ const ExpeditionMapVM = {
           </div>
         </div>
 
-        <!-- Budget Result Summary Card -->
-        <div class="calc-result-box glass-inset mt-3">
-          <div class="result-headline">
-            <div>
-              <span class="text-muted">Total Expedition Transport Budget:</span>
-              <h1 class="grand-total-val text-primary">₱${b.grandTotal.toLocaleString()}</h1>
-            </div>
-            <div class="text-right">
-              <span class="text-muted">Estimated Cost per Scout:</span>
-              <h2 class="per-scout-val text-warning">₱${b.costPerScout.toLocaleString()}</h2>
-            </div>
-          </div>
-
-          <div class="result-breakdown mt-2">
-            <div class="breakdown-item">
-              <span>Vehicles (${p.useVan ? `${b.vanCount} Van(s)` : 'Ceres Public Bus'}):</span>
-              <strong>₱${(p.useVan ? b.vanTotal : b.busTotal).toLocaleString()}</strong>
-            </div>
-            ${p.useElfTruck ? `
-              <div class="breakdown-item">
-                <span>Troop Equipment / Cookset Truck:</span>
-                <strong>₱${b.elfTotal.toLocaleString()}</strong>
-              </div>
-            ` : ''}
-            ${p.useFerry ? `
-              <div class="breakdown-item">
-                <span>Inter-Island Ferry Tickets (Round Trip):</span>
-                <strong>₱${b.ferryTotal.toLocaleString()}</strong>
-              </div>
-            ` : ''}
-          </div>
+        <!-- Budget Result Summary Card (Updates without destroying inputs) -->
+        <div id="calc-result-container" class="calc-result-box glass-inset mt-3" aria-live="polite">
+          ${this.renderCalculatorResultInner(b, p)}
         </div>
       </div>
     `;
@@ -694,36 +841,55 @@ const ExpeditionMapVM = {
     const mapContainer = document.getElementById('visayas-leaflet-map');
     if (!mapContainer) return;
 
+    // Cleanup old Leaflet instance when container DOM is re-created
+    if (this.mapInstance) {
+      try { this.mapInstance.remove(); } catch (e) {}
+      this.mapInstance = null;
+      this.mapMarkers = [];
+    }
+
     // Check if Leaflet is available and online
     if (window.L && !this.isOfflineMode) {
       try {
-        if (!this.mapInstance) {
-          this.mapInstance = window.L.map('visayas-leaflet-map', {
-            center: [10.1500, 123.8500],
-            zoom: 7,
-            minZoom: 6,
-            maxZoom: 15
-          });
+        this.mapInstance = window.L.map('visayas-leaflet-map', {
+          center: [10.1500, 123.8500],
+          zoom: 7,
+          minZoom: 6,
+          maxZoom: 15
+        });
 
-          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors | BSP ScoutCare PH',
-            maxZoom: 18
-          }).addTo(this.mapInstance);
-        }
+        let tileErrors = 0;
+        const tiles = window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap contributors | BSP ScoutCare PH',
+          maxZoom: 18
+        });
 
-        // Clear previous markers
-        this.mapMarkers.forEach(m => this.mapInstance.removeLayer(m));
-        this.mapMarkers = [];
+        tiles.on('tileerror', () => {
+          tileErrors++;
+          if (tileErrors >= 3 && !this.isOfflineMode) {
+            console.warn('Map tiles failed to load (offline/blocked); switching cleanly to Vector Offline Map.');
+            this.isOfflineMode = true;
+            if (this.mapInstance) {
+              try { this.mapInstance.remove(); } catch (e) {}
+              this.mapInstance = null;
+            }
+            const badge = document.getElementById('map-mode-badge');
+            if (badge) badge.textContent = '🔴 Offline Vector Fallback';
+            this.renderOfflineVectorMap(mapContainer, destinations);
+          }
+        });
+
+        tiles.addTo(this.mapInstance);
 
         // Add markers
         destinations.forEach(dest => {
           const marker = window.L.marker([dest.coordinates.lat, dest.coordinates.lng])
             .addTo(this.mapInstance)
             .bindPopup(`
-              <div style="font-family: system-ui; min-width: 180px;">
+              <div style="font-family: system-ui; color: #0f172a; min-width: 180px;">
                 <strong>${dest.name}</strong><br>
                 <small>📍 ${dest.municipality}, ${dest.province}</small><br>
-                <span style="font-size: 11px; color: #10b981;">🏥 ${dest.medical.distanceKm} km to Hospital</span><br>
+                <span style="font-size: 11px; color: #059669;">🏥 ${dest.medical.distanceKm} km to Hospital</span><br>
                 <button onclick="ExpeditionMapVM.selectDestination('${dest.id}')" style="margin-top: 6px; padding: 4px 8px; background: #059669; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 11px;">
                   View Destination Details
                 </button>
@@ -739,7 +905,7 @@ const ExpeditionMapVM = {
 
         return;
       } catch (err) {
-        console.warn('Leaflet tile layer failed, falling back to offline vector map:', err);
+        console.warn('Leaflet initialization failed, falling back to offline vector map:', err);
       }
     }
 

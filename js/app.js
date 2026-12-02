@@ -62,12 +62,16 @@ window.AudioEngine = AudioEngine;
 
 const App = {
   currentView: 'dashboard',
-  isMobileFrame: window.innerWidth >= 520,
+  isMobileFrame: false,
+  deferredInstallPrompt: null,
+  _swRegistration: null,
+  _hadControllerOnBoot: false,
 
   init() {
     console.log('🇵🇭 Initializing ScoutCare PH...');
     this.applyTheme();
     this.setupEventListeners();
+    this.setupInstallPrompt();
     this.updateClock();
     setInterval(() => this.updateClock(), 30000);
 
@@ -91,11 +95,133 @@ const App = {
     const hash = window.location.hash.replace('#', '') || defaultStart;
     this.navigateTo(hash);
 
-    if ('serviceWorker' in navigator && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
-      navigator.serviceWorker.register('./sw.js').catch(err => {
-        console.log('SW notice:', err.message);
+    this.initServiceWorker();
+  },
+
+  initServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+
+    this._hadControllerOnBoot = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (this._hadControllerOnBoot) {
+        this.showUpdateBanner();
+      }
+      this._hadControllerOnBoot = true;
+    });
+
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      this._swRegistration = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        this.showUpdateBanner();
+      }
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            this.showUpdateBanner();
+          }
+        });
       });
+      reg.update().catch(() => {});
+    }).catch(err => {
+      console.log('SW notice:', err.message);
+    });
+  },
+
+  showUpdateBanner() {
+    const banner = document.getElementById('sw-update-banner');
+    if (!banner) return;
+    banner.hidden = false;
+    banner.innerHTML = `
+      <div class="floating-banner-inner">
+        <div class="floating-banner-icon" aria-hidden="true">🆕</div>
+        <div class="floating-banner-text">
+          <strong>New Version Available</strong>
+          <small>ScoutCare PH update ready. Refresh to apply latest fixes.</small>
+        </div>
+        <div class="floating-banner-actions">
+          <button class="btn btn-sm btn-primary" onclick="App.applyAppUpdate()">Refresh</button>
+          <button class="btn btn-sm btn-outline" onclick="App.dismissUpdateBanner()" aria-label="Dismiss update">Later</button>
+        </div>
+      </div>
+    `;
+  },
+
+  applyAppUpdate() {
+    if (this._swRegistration && this._swRegistration.waiting) {
+      this._swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
     }
+    window.location.reload();
+  },
+
+  dismissUpdateBanner() {
+    const banner = document.getElementById('sw-update-banner');
+    if (banner) banner.hidden = true;
+  },
+
+  setupInstallPrompt() {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isStandalone) return;
+    if (localStorage.getItem('scoutcare_install_dismissed') === '1') return;
+
+    const ua = navigator.userAgent || '';
+    const isSupportedBrowser = /Android|Chrome|CriOS|Edg/i.test(ua) && !/OPR|Opera/i.test(ua);
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredInstallPrompt = e;
+      if (isSupportedBrowser) {
+        this.showInstallBanner();
+      }
+    });
+
+    // Also offer helpful manual PWA hint on Android Chrome/Edge if event hasn't fired yet
+    if (/Android/i.test(ua) && isSupportedBrowser) {
+      setTimeout(() => {
+        if (!this.deferredInstallPrompt && !localStorage.getItem('scoutcare_install_dismissed')) {
+          this.showInstallBanner(true);
+        }
+      }, 4500);
+    }
+  },
+
+  showInstallBanner(manualHint = false) {
+    const banner = document.getElementById('pwa-install-banner');
+    if (!banner) return;
+    banner.hidden = false;
+    banner.innerHTML = `
+      <div class="floating-banner-inner">
+        <div class="floating-banner-icon" aria-hidden="true">📲</div>
+        <div class="floating-banner-text">
+          <strong>Install ScoutCare PH</strong>
+          <small>${manualHint ? 'Tap browser menu ⋮ → "Install app" for offline camp use.' : 'Use ScoutCare offline during camp.'}</small>
+        </div>
+        <div class="floating-banner-actions">
+          ${this.deferredInstallPrompt ? `<button class="btn btn-sm btn-primary" onclick="App.triggerInstallApp()">Install App</button>` : ''}
+          <button class="btn btn-sm btn-outline" onclick="App.dismissInstallBanner()" aria-label="Dismiss install banner">✕</button>
+        </div>
+      </div>
+    `;
+  },
+
+  async triggerInstallApp() {
+    if (!this.deferredInstallPrompt) return;
+    this.deferredInstallPrompt.prompt();
+    const choice = await this.deferredInstallPrompt.userChoice;
+    this.deferredInstallPrompt = null;
+    if (choice && choice.outcome === 'accepted') {
+      this.dismissInstallBanner();
+      this.showToast('ScoutCare PH installed for offline camping!', 'success');
+    }
+  },
+
+  dismissInstallBanner() {
+    localStorage.setItem('scoutcare_install_dismissed', '1');
+    const banner = document.getElementById('pwa-install-banner');
+    if (banner) banner.hidden = true;
   },
 
   applyTheme() {
@@ -121,10 +247,14 @@ const App = {
       if (el) el.innerText = window.I18n.t(key);
     });
 
+    const expLbl = document.getElementById('nav-lbl-expedition');
+    if (expLbl) expLbl.innerText = window.I18n.getLang() === 'fil' ? 'Mapa' : 'Map';
+
     const langBtn = document.getElementById('lang-toggle-btn');
-    if (langBtn) {
-      langBtn.innerText = window.I18n.getLang() === 'fil' ? '🌐 FIL' : '🌐 ENG';
-    }
+    const hostLangBtn = document.getElementById('host-lang-btn');
+    const langText = window.I18n.getLang() === 'fil' ? '🌐 FIL' : '🌐 ENG';
+    if (langBtn) langBtn.innerText = langText;
+    if (hostLangBtn) hostLangBtn.innerText = window.I18n.getLang() === 'fil' ? '🌐 FILIPINO' : '🌐 ENGLISH';
   },
 
   setupEventListeners() {
@@ -133,9 +263,20 @@ const App = {
       this.navigateTo(hash, false);
     });
 
-    document.addEventListener('click', () => {
+    // Accessibility: Escape closes open modals; click backdrop closes compact/bottom-sheet modals
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const mc = document.getElementById('modal-container');
+        if (mc && mc.innerHTML.trim()) mc.innerHTML = '';
+      }
+    });
+
+    document.addEventListener('click', (e) => {
       AudioEngine.getContext();
-    }, { once: true });
+      if (e.target && e.target.classList && e.target.classList.contains('modal-overlay')) {
+        e.target.remove();
+      }
+    });
   },
 
   updateClock() {
@@ -203,7 +344,8 @@ const App = {
   updateBottomNav(viewId) {
     document.querySelectorAll('.bottom-nav-item').forEach(item => item.classList.remove('active'));
     let activeNav = 'home';
-    if (['dashboard', 'todo', 'essentials', 'camping', 'videos', 'incidents', 'welcome', 'roles'].includes(viewId)) activeNav = 'home';
+    if (['dashboard', 'leader-dashboard', 'todo', 'essentials', 'camping', 'videos', 'incidents', 'welcome', 'roles'].includes(viewId)) activeNav = 'home';
+    else if (['expedition', 'map', 'visayas'].includes(viewId)) activeNav = 'expedition';
     else if (viewId.startsWith('firstaid')) activeNav = 'firstaid';
     else if (viewId.startsWith('kit')) activeNav = 'kit';
     else if (viewId.startsWith('medicine')) activeNav = 'medicines';
@@ -211,6 +353,17 @@ const App = {
 
     const item = document.querySelector(`.bottom-nav-item[data-nav="${activeNav}"]`);
     if (item) item.classList.add('active');
+
+    // Sync Desktop Sidebar active highlight
+    document.querySelectorAll('.sidebar-nav-btn').forEach(btn => btn.classList.remove('active'));
+    let sideNav = viewId;
+    if (viewId === 'leader-dashboard' || viewId === 'welcome' || viewId === 'roles') sideNav = 'dashboard';
+    if (viewId === 'map' || viewId === 'visayas') sideNav = 'expedition';
+    if (viewId === 'kit-alerts') sideNav = 'kit';
+    if (viewId === 'firstaid-quiz') sideNav = 'firstaid';
+    if (viewId.startsWith('medicine')) sideNav = 'medicines';
+    const sideBtn = document.querySelector(`.sidebar-nav-btn[data-snav="${sideNav}"]`);
+    if (sideBtn) sideBtn.classList.add('active');
   },
 
   toggleMobileFrame() {
@@ -220,21 +373,26 @@ const App = {
     if (this.isMobileFrame) {
       frame.classList.add('mobile-frame-mode');
       frame.classList.remove('fullscreen-mode');
-      if (btn) btn.innerHTML = '🖥️ Fullscreen View';
+      if (btn) btn.innerHTML = '🖥️ Desktop Dashboard';
     } else {
       frame.classList.remove('mobile-frame-mode');
       frame.classList.add('fullscreen-mode');
-      if (btn) btn.innerHTML = '📱 Mobile Frame';
+      if (btn) btn.innerHTML = '📱 Phone Preview';
+    }
+    if (['expedition', 'map', 'visayas'].includes(this.currentView) && window.ExpeditionMapVM?.mapInstance) {
+      setTimeout(() => window.ExpeditionMapVM.mapInstance.invalidateSize(), 250);
     }
   },
 
   showToast(message, type = 'info', duration = 3800) {
     const container = document.getElementById('toast-container');
     if (!container) return;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
+    toast.setAttribute('role', 'status');
     const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : type === 'danger' ? '🚨' : 'ℹ️';
-    toast.innerHTML = `<span>${icon}</span><span class="toast-text">${message}</span><button class="toast-close" onclick="this.parentElement.remove()">✕</button>`;
+    toast.innerHTML = `<span aria-hidden="true">${icon}</span><span class="toast-text">${esc(message)}</span><button class="toast-close" aria-label="Dismiss notification" onclick="this.parentElement.remove()">✕</button>`;
     container.appendChild(toast);
     setTimeout(() => {
       toast.classList.add('fade-out');

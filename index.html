@@ -12,16 +12,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
-  <!-- Desktop Host Header (Hidden on real mobile devices) -->
+  <!-- Desktop Host Header (Hidden on phones & tablets) -->
   <header class="app-host-header">
     <div class="host-branding">
-      <span class="scout-fleur-icon">⚜️</span>
+      <span class="scout-fleur-icon" aria-hidden="true">⚜️</span>
       <span class="host-title"><strong>ScoutCare PH</strong></span>
-      <span class="host-badge">Laging Handa</span>
+      <span class="host-badge">Laging Handa • v1.1</span>
+      <span class="demo-host-pill">🧪 Demo Mode (Troop 101)</span>
     </div>
     <div class="host-controls">
+      <button class="btn btn-sm btn-outline-light" onclick="I18n.toggleLanguage()" id="host-lang-btn" aria-label="Toggle Language">
+        🌐 ENG / FIL
+      </button>
       <button class="btn btn-sm btn-outline-light" id="toggle-frame-btn" onclick="App.toggleMobileFrame()">
-        🖥️ Fullscreen View
+        📱 Phone Preview
       </button>
       <button class="btn btn-sm btn-emergency-top" onclick="App.navigateTo('emergency')">
         🚨 SOS 911 / 143
@@ -31,9 +35,9 @@
 
   <!-- Main Viewport -->
   <main class="device-viewport-outer">
-    <div class="device-frame mobile-frame-mode" id="device-frame-wrapper">
+    <div class="device-frame fullscreen-mode" id="device-frame-wrapper">
 
-      <!-- Simulated Phone Status Bar (Desktop preview only) -->
+      <!-- Simulated Phone Status Bar (Optional Phone Preview only) -->
       <div class="phone-status-bar">
         <span class="phone-time" id="phone-clock">08:00</span>
         <div class="phone-dynamic-notch">
@@ -47,27 +51,84 @@
         </div>
       </div>
 
-      <!-- In-App Header -->
-      <nav class="phone-app-header">
-        <div class="header-left" onclick="App.navigateTo('dashboard')">
-          <div class="scout-crest-mini">⚜️</div>
+      <!-- Mobile/Tablet Top Bar (Hidden on wide desktop where Sidebar takes over) -->
+      <nav class="phone-app-header" aria-label="Top App Header">
+        <div class="header-left" onclick="App.navigateTo('dashboard')" role="button" tabindex="0">
+          <div class="scout-crest-mini" aria-hidden="true">⚜️</div>
           <div class="header-text-group">
             <span class="app-name">ScoutCare PH</span>
             <span class="app-motto">Laging Handa • BSP</span>
           </div>
         </div>
         <div class="header-right">
-          <button class="btn-lang-header" id="lang-toggle-btn" onclick="I18n.toggleLanguage()" title="Switch English / Filipino">
+          <button class="btn-lang-header" id="lang-toggle-btn" onclick="I18n.toggleLanguage()" title="Switch English / Filipino" aria-label="Switch Language">
             🌐 ENG
           </button>
-          <button class="btn-sos-header" onclick="App.navigateTo('emergency')" title="Emergency SOS">
+          <button class="btn-sos-header" onclick="App.navigateTo('emergency')" title="Emergency SOS" aria-label="Open Emergency SOS">
             🚨 SOS
           </button>
         </div>
       </nav>
 
-      <!-- Scrollable App Content -->
-      <div class="phone-scroll-content" id="phone-scroll-content">
+      <!-- Responsive Workspace Wrapper: Persistent Sidebar (Desktop >=1024px) + Main Content -->
+      <div class="app-workspace-body">
+        <aside class="desktop-sidebar" id="desktop-sidebar" aria-label="Desktop Navigation">
+          <div class="sidebar-brand-card">
+            <div class="sidebar-brand-row">
+              <span class="sidebar-crest">⚜️</span>
+              <div>
+                <strong>ScoutCare PH</strong>
+                <small>Laging Handa • BSP</small>
+              </div>
+            </div>
+            <div class="sidebar-demo-tag">🧪 Demo Mode • Sample Data</div>
+          </div>
+
+          <nav class="sidebar-nav-list">
+            <button class="sidebar-nav-btn active" data-snav="dashboard" onclick="App.navigateTo('dashboard')">
+              <span>🏠</span><span>Camping Dashboard</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="expedition" onclick="App.navigateTo('expedition')">
+              <span>🗺️</span><span>Visayas Expedition Map</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="firstaid" onclick="App.navigateTo('firstaid')">
+              <span>📖</span><span>First-Aid Lessons</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="kit" onclick="App.navigateTo('kit')">
+              <span>🎒</span><span>First-Aid Kit & Stock</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="medicines" onclick="App.navigateTo('medicines')">
+              <span>💊</span><span>Medicine Reminders</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="camping" onclick="App.navigateTo('camping')">
+              <span>⛈️</span><span>Weather & Hazards</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="todo" onclick="App.navigateTo('todo')">
+              <span>✅</span><span>Camping To-Do List</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="essentials" onclick="App.navigateTo('essentials')">
+              <span>🧭</span><span>10 Essentials</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="videos" onclick="App.navigateTo('videos')">
+              <span>▶️</span><span>Training Videos</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="incidents" onclick="App.navigateTo('incidents')">
+              <span>📝</span><span>Incident Reports</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="profile" onclick="App.navigateTo('profile')">
+              <span>⚙️</span><span>Profile & Settings</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-footer-cta">
+            <button class="btn btn-emergency-top w-100" onclick="App.navigateTo('emergency')">
+              🚨 SOS Emergency 911 / 143
+            </button>
+          </div>
+        </aside>
+
+        <!-- Scrollable App Content -->
+        <div class="phone-scroll-content" id="phone-scroll-content">
 
         <!-- Welcome & Onboarding -->
         <section class="view-screen" id="welcome-view">
@@ -168,28 +229,33 @@
         <section class="view-screen" id="incidents-view"></section>
         <section class="view-screen" id="profile-view"></section>
 
-      </div>
+      </div> <!-- End .phone-scroll-content -->
+      </div> <!-- End .app-workspace-body -->
 
-      <!-- Persistent Bottom Navigation Bar -->
-      <nav class="bottom-nav-bar">
+      <!-- Persistent Bottom Navigation Bar (Mobile & Tablet) -->
+      <nav class="bottom-nav-bar" aria-label="Primary Mobile Navigation">
         <button class="bottom-nav-item active" data-nav="home" onclick="App.navigateTo('dashboard')">
-          <span class="nav-icon">🏠</span>
+          <span class="nav-icon" aria-hidden="true">🏠</span>
           <span class="nav-label" id="nav-lbl-home">Home</span>
         </button>
+        <button class="bottom-nav-item" data-nav="expedition" onclick="App.navigateTo('expedition')">
+          <span class="nav-icon" aria-hidden="true">🗺️</span>
+          <span class="nav-label" id="nav-lbl-expedition">Map</span>
+        </button>
         <button class="bottom-nav-item" data-nav="firstaid" onclick="App.navigateTo('firstaid')">
-          <span class="nav-icon">📖</span>
+          <span class="nav-icon" aria-hidden="true">📖</span>
           <span class="nav-label" id="nav-lbl-firstaid">First Aid</span>
         </button>
         <button class="bottom-nav-item" data-nav="kit" onclick="App.navigateTo('kit')">
-          <span class="nav-icon">🎒</span>
+          <span class="nav-icon" aria-hidden="true">🎒</span>
           <span class="nav-label" id="nav-lbl-kit">Kit</span>
         </button>
         <button class="bottom-nav-item" data-nav="medicines" onclick="App.navigateTo('medicines')">
-          <span class="nav-icon">💊</span>
+          <span class="nav-icon" aria-hidden="true">💊</span>
           <span class="nav-label" id="nav-lbl-medicines">Medicines</span>
         </button>
         <button class="bottom-nav-item" data-nav="profile" onclick="App.navigateTo('profile')">
-          <span class="nav-icon">⚙️</span>
+          <span class="nav-icon" aria-hidden="true">⚙️</span>
           <span class="nav-label" id="nav-lbl-profile">Profile</span>
         </button>
       </nav>
@@ -204,12 +270,17 @@
     </div>
   </div>
 
+  <!-- Android PWA Install & Update Notification Containers -->
+  <div id="pwa-install-banner" class="floating-banner-card" hidden role="region" aria-label="Install ScoutCare PH App"></div>
+  <div id="sw-update-banner" class="floating-banner-card sw-update-card" hidden role="alertdialog" aria-label="New Version Available"></div>
+
   <!-- Modal & Toast Containers -->
   <div id="modal-container"></div>
-  <div id="toast-container" class="toast-stack"></div>
+  <div id="toast-container" class="toast-stack" aria-live="polite"></div>
 
   <!-- Leaflet & MVVM Architecture Scripts -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/sanitizer.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/state.js"></script>

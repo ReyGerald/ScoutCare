@@ -35,9 +35,47 @@ const KitVM = {
     this.render();
   },
 
+  _debouncedSearchRender: null,
+
   setSearch(query) {
     this.searchQuery = (query || '').toLowerCase().trim();
-    this.render();
+    const clearBtn = document.getElementById('kit-clear-search');
+    if (clearBtn) clearBtn.style.display = this.searchQuery ? 'block' : 'none';
+    if (!this._debouncedSearchRender) {
+      this._debouncedSearchRender = window.Sanitizer
+        ? window.Sanitizer.debounce(() => this.renderItemsGridOnly(), 250)
+        : (() => this.renderItemsGridOnly());
+    }
+    this._debouncedSearchRender();
+  },
+
+  clearSearch() {
+    this.searchQuery = '';
+    const input = document.getElementById('kit-search-input');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    const clearBtn = document.getElementById('kit-clear-search');
+    if (clearBtn) clearBtn.style.display = 'none';
+    this.renderItemsGridOnly();
+  },
+
+  renderItemsGridOnly() {
+    const grid = document.getElementById('kit-items-grid-container');
+    if (!grid) {
+      this.render();
+      return;
+    }
+    const filteredItems = this.getFilteredItems();
+    grid.innerHTML = filteredItems.length === 0 ? `
+      <div class="glass-card empty-state-box">
+        <div class="empty-icon">🎒</div>
+        <h3>No Supplies Found</h3>
+        <p>Adjust your search, category, or status filter.</p>
+        <button class="btn btn-outline" onclick="KitVM.resetFilters()">Clear Filters</button>
+      </div>
+    ` : filteredItems.map(item => this.renderItemCard(item)).join('');
   },
 
   getFilteredItems() {
@@ -164,11 +202,16 @@ const KitVM = {
       <div class="kit-controls-bar">
         <div class="search-and-actions">
           <div class="search-input-wrapper">
-            <span class="search-icon">🔍</span>
-            <input type="text" class="input-field" placeholder="Search Betadine, Biogesic, Hydrite, DEET..." value="${this.searchQuery}" oninput="KitVM.setSearch(this.value)">
-            ${this.searchQuery ? `<button class="btn-clear" onclick="KitVM.setSearch('')">✕</button>` : ''}
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="kit-search-input" class="input-field"
+              aria-label="Search first-aid kit items"
+              placeholder="Search Betadine, Biogesic, Hydrite, DEET..."
+              value="${window.Sanitizer ? window.Sanitizer.escapeHtml(this.searchQuery) : this.searchQuery}"
+              oninput="KitVM.setSearch(this.value)">
+            <button id="kit-clear-search" class="btn-clear" aria-label="Clear kit search"
+              style="display:${this.searchQuery ? 'block' : 'none'};" onclick="KitVM.clearSearch()">✕</button>
           </div>
-          <select class="input-field sort-select" onchange="KitVM.setSortBy(this.value)">
+          <select class="input-field sort-select" aria-label="Sort kit items" onchange="KitVM.setSortBy(this.value)">
             <option value="default" ${this.sortBy === 'default' ? 'selected' : ''}>Sort: Default</option>
             <option value="expiry_asc" ${this.sortBy === 'expiry_asc' ? 'selected' : ''}>Sort: Expiration (Soonest)</option>
           </select>
@@ -185,7 +228,7 @@ const KitVM = {
       </div>
 
       <!-- Items List -->
-      <div class="kit-items-grid">
+      <div class="kit-items-grid" id="kit-items-grid-container">
         ${filteredItems.length === 0 ? `
           <div class="glass-card empty-state-box">
             <div class="empty-icon">🎒</div>
@@ -199,6 +242,7 @@ const KitVM = {
   },
 
   renderItemCard(item) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const status = window.scoutState.getItemStatus(item);
     const req = item.requiredQuantity || item.minQuantity || 1;
     const shortage = Math.max(0, req - item.quantity);
@@ -213,43 +257,43 @@ const KitVM = {
     return `
       <div class="glass-card kit-item-card ${cardHighlight}">
         <div class="kit-item-header">
-          <span class="kit-item-cat">${item.category}</span>
-          <span class="status-pill ${statusClass}">${status}</span>
+          <span class="kit-item-cat">${esc(item.category)}</span>
+          <span class="status-pill ${statusClass}">${esc(status)}</span>
         </div>
 
-        <h4 class="kit-item-name">${item.name}</h4>
+        <h4 class="kit-item-name">${esc(item.name)}</h4>
 
         <div class="kit-item-meta-row">
-          <div><strong>Available:</strong> ${item.quantity} / ${req} ${item.unit}</div>
-          ${shortage > 0 ? `<div class="text-danger"><strong>Shortage:</strong> ${shortage} ${item.unit}</div>` : ''}
-          ${item.expiryDate ? `<div><strong>Exp:</strong> <span class="${status === 'Expired' ? 'text-danger font-bold' : ''}">${item.expiryDate}</span></div>` : ''}
-          <div><strong>Location:</strong> ${item.location || 'Main Kit'}</div>
+          <div><strong>Available:</strong> ${item.quantity} / ${req} ${esc(item.unit)}</div>
+          ${shortage > 0 ? `<div class="text-danger"><strong>Shortage:</strong> ${shortage} ${esc(item.unit)}</div>` : ''}
+          ${item.expiryDate ? `<div><strong>Exp:</strong> <span class="${status === 'Expired' ? 'text-danger font-bold' : ''}">${esc(item.expiryDate)}</span></div>` : ''}
+          <div><strong>Location:</strong> ${esc(item.location || 'Main Kit')}</div>
         </div>
 
         <div class="kit-purpose-box">
-          <div><strong>Purpose:</strong> ${item.purpose || item.intendedUse || 'First aid supply'}</div>
-          ${item.howToUse ? `<div class="how-to-use-text"><strong>Safe Use:</strong> ${item.howToUse}</div>` : ''}
+          <div><strong>Purpose:</strong> ${esc(item.purpose || item.intendedUse || 'First aid supply')}</div>
+          ${item.howToUse ? `<div class="how-to-use-text"><strong>Safe Use:</strong> ${esc(item.howToUse)}</div>` : ''}
           ${item.isMedicine ? `
             <div class="med-audit-meta">
-              <div><strong>Storage:</strong> ${item.storageInstructions || 'Room temp'}</div>
-              <div><strong>Age Limit:</strong> ${item.ageRestrictions || 'Check label'}</div>
-              <div><strong>Allergy Warning:</strong> ${item.allergyWarnings || 'None noted'}</div>
-              <div><strong>Parent Consent:</strong> ${item.parentConsent || 'Required'} • <strong>Med Officer:</strong> ${item.medOfficerApproval || 'Pending'}</div>
-              ${item.maxDailyDose ? `<div class="text-warning"><strong>⚠️ Max Dose:</strong> ${item.maxDailyDose}</div>` : ''}
+              <div><strong>Storage:</strong> ${esc(item.storageInstructions || 'Room temp')}</div>
+              <div><strong>Age Limit:</strong> ${esc(item.ageRestrictions || 'Check label')}</div>
+              <div><strong>Allergy Warning:</strong> ${esc(item.allergyWarnings || 'None noted')}</div>
+              <div><strong>Parent Consent:</strong> ${esc(item.parentConsent || 'Required')} • <strong>Med Officer:</strong> ${esc(item.medOfficerApproval || 'Pending')}</div>
+              ${item.maxDailyDose ? `<div class="text-warning"><strong>⚠️ Max Dose:</strong> ${esc(item.maxDailyDose)}</div>` : ''}
             </div>
           ` : ''}
-          ${item.notes ? `<div class="text-muted" style="margin-top:4px;"><small>Note: ${item.notes}</small></div>` : ''}
+          ${item.notes ? `<div class="text-muted" style="margin-top:4px;"><small>Note: ${esc(item.notes)}</small></div>` : ''}
         </div>
 
         <div class="kit-item-actions">
           <div class="quantity-stepper">
-            <button class="step-btn" aria-label="Decrease" onclick="KitVM.stepQuantity('${item.id}', -1)">−</button>
+            <button class="step-btn" aria-label="Decrease quantity of ${esc(item.name)}" onclick="KitVM.stepQuantity('${esc(item.id)}', -1)">−</button>
             <span class="step-val">${item.quantity}</span>
-            <button class="step-btn" aria-label="Increase" onclick="KitVM.stepQuantity('${item.id}', 1)">+</button>
+            <button class="step-btn" aria-label="Increase quantity of ${esc(item.name)}" onclick="KitVM.stepQuantity('${esc(item.id)}', 1)">+</button>
           </div>
           <div class="btn-group-right">
-            <button class="btn btn-sm btn-outline" onclick="KitVM.openEditModal('${item.id}')">Edit</button>
-            <button class="btn btn-sm btn-icon-danger" aria-label="Delete" onclick="KitVM.confirmDelete('${item.id}', '${item.name.replace(/'/g, "\\'")}')">🗑️</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.openEditModal('${esc(item.id)}')">Edit</button>
+            <button class="btn btn-sm btn-icon-danger" aria-label="Delete ${esc(item.name)}" onclick="KitVM.confirmDelete('${esc(item.id)}')">🗑️</button>
           </div>
         </div>
       </div>
@@ -421,15 +465,16 @@ const KitVM = {
 
   handleFormSubmit(event, itemId) {
     event.preventDefault();
-    const name = document.getElementById('supply-name').value.trim();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const name = clean(document.getElementById('supply-name').value, 120);
     const category = document.getElementById('supply-category').value;
     const requiredQuantity = parseInt(document.getElementById('supply-req-qty').value, 10) || 1;
     const quantity = parseInt(document.getElementById('supply-qty').value, 10) || 0;
-    const unit = document.getElementById('supply-unit').value.trim() || 'pcs';
+    const unit = clean(document.getElementById('supply-unit').value, 24) || 'pcs';
     const expiryDate = document.getElementById('supply-expiry').value;
-    const location = document.getElementById('supply-location').value.trim();
-    const purpose = document.getElementById('supply-purpose').value.trim();
-    const notes = document.getElementById('supply-notes').value.trim();
+    const location = clean(document.getElementById('supply-location').value, 100);
+    const purpose = clean(document.getElementById('supply-purpose').value, 260);
+    const notes = clean(document.getElementById('supply-notes').value, 240);
 
     if (!name) return;
 
@@ -458,10 +503,12 @@ const KitVM = {
     this.closeModal();
   },
 
-  confirmDelete(id, name) {
-    if (confirm(`Remove "${name}" from your First-Aid Kit?`)) {
+  confirmDelete(id) {
+    const item = window.scoutState.getState().kitItems.find(i => i.id === id);
+    const label = item ? item.name : 'this item';
+    if (confirm(`Remove "${label}" from your First-Aid Kit?`)) {
       window.scoutState.deleteKitItem(id);
-      if (window.App) window.App.showToast(`Removed ${name}.`, 'info');
+      if (window.App) window.App.showToast(`Removed ${label}.`, 'info');
     }
   },
 

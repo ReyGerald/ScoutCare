@@ -46,6 +46,11 @@ const EmergencyVM = {
 
     const user = window.scoutState.getState().currentUser;
 
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const tel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || ''));
+    const gPhone = user.guardianPhone || '09171234567';
+    const gName = user.guardianName || 'Guardian';
+
     container.innerHTML = `
       <div class="emergency-screen-banner">
         <div class="emergency-pulsing-icon">🚨</div>
@@ -87,11 +92,11 @@ const EmergencyVM = {
           </div>
         </a>
 
-        <a href="tel:${user.guardianPhone || '09171234567'}" class="sos-call-card sos-guardian">
+        <a href="tel:${tel(gPhone)}" class="sos-call-card sos-guardian">
           <div class="call-icon">🛡️</div>
           <div class="call-details">
-            <span class="call-number">${user.guardianName || 'Guardian'}</span>
-            <span class="call-label">${user.guardianPhone || '09171234567'}</span>
+            <span class="call-number">${esc(gName)}</span>
+            <span class="call-label">${esc(gPhone)}</span>
           </div>
         </a>
 

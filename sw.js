@@ -1,9 +1,10 @@
-const CACHE_NAME = 'scoutcare-ph-v3';
+const CACHE_NAME = 'scoutcare-ph-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './styles.css',
   './manifest.json',
+  './js/sanitizer.js',
   './js/storage.js',
   './js/i18n.js',
   './js/state.js',
@@ -21,7 +22,10 @@ const ASSETS_TO_CACHE = [
   './js/viewmodels/EssentialsVM.js',
   './js/viewmodels/LearningVM.js',
   './js/viewmodels/IncidentsVM.js',
-  './js/viewmodels/ProfileVM.js'
+  './js/viewmodels/ProfileVM.js',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,6 +36,7 @@ self.addEventListener('install', (event) => {
       });
     })
   );
+  // Immediately replace older stale v2/v3 workers cleanly
   self.skipWaiting();
 });
 
@@ -39,24 +44,40 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
       keys.map((key) => key !== CACHE_NAME ? caches.delete(key) : null)
-    ))
+    )).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+// Network-First Strategy with Cache Fallback (Ensures latest deployments appear online while keeping 100% offline access)
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const isSameOrigin = event.request.url.startsWith(self.location.origin);
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
-        if (!res || res.status !== 200 || res.type !== 'basic') return res;
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return res;
-      }).catch(() => {
-        if (event.request.mode === 'navigate') return caches.match('./index.html');
-      });
-    })
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200 && isSameOrigin) {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseClone);
+          });
+        }
+        return networkResponse;
+      })
+      .catch(() => {
+        return caches.match(event.request).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        });
+      })
   );
 });

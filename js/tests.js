@@ -13,6 +13,7 @@ const TestSuite = {
     this.testTodoAndEssentials();
     this.testBilingualI18n();
     this.testVisayasExpeditionDirectory();
+    this.testSecurityAndFilters();
 
     const passed = this.results.filter(r => r.passed).length;
     const total = this.results.length;
@@ -119,6 +120,17 @@ const TestSuite = {
 
     const b = window.ExpeditionMapVM.calculateTransportBudget();
     this.assert('Transport Calculator: Produces valid budget and cost per scout', b.grandTotal > 0 && b.costPerScout > 0, `Total=${b.grandTotal}`);
+  },
+
+  testSecurityAndFilters() {
+    const escaped = window.Sanitizer ? window.Sanitizer.escapeHtml('<script>alert("xss")</script>') : '';
+    this.assert('Security: Sanitizer escapes HTML tags and quotes', escaped === '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', `Got ${escaped}`);
+
+    const origProv = window.ExpeditionMapVM.selectedProvince;
+    window.ExpeditionMapVM.selectedProvince = 'Bohol';
+    const boholVenues = window.ExpeditionMapVM.getFilteredJamboreeVenues();
+    window.ExpeditionMapVM.selectedProvince = origProv;
+    this.assert('Jamboree Filter: Filters 15 Bohol venues cleanly', boholVenues.length === 15, `Found ${boholVenues.length}`);
   },
 
   showTestModal() {

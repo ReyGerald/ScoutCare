@@ -47,16 +47,25 @@ const ProfileVM = {
   },
 
   renderProfileTab(user) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     return `
+      <div class="glass-card demo-mode-notice" role="note">
+        <span>🧪</span>
+        <div>
+          <strong>Demo Profile • Sample Troop 101 Data</strong>
+          <small>Sample records loaded: Juan dela Cruz, Maria dela Cruz • Demo Leader PIN: <code>1936</code> (Saved locally on this browser).</small>
+        </div>
+      </div>
+
       <div class="glass-card profile-hero-card">
-        <div class="profile-avatar-large" onclick="ProfileVM.openEditProfileModal()">${user.avatar || '⚜️'}</div>
+        <div class="profile-avatar-large" onclick="ProfileVM.openEditProfileModal()" title="Edit avatar">${esc(user.avatar || '⚜️')}</div>
         <div class="profile-hero-info">
-          <h2>${user.name}</h2>
+          <h2>${esc(user.name)}</h2>
           <div class="profile-badges-row">
-            <span class="role-badge-tag">${user.role.toUpperCase()}</span>
-            <span class="badge-tag">${user.rank || 'Scout'}</span>
+            <span class="role-badge-tag">${esc(user.role.toUpperCase())}</span>
+            <span class="badge-tag">${esc(user.rank || 'Scout')}</span>
           </div>
-          <p class="text-muted">@${user.username || 'scout_ph'} • ${user.troop}</p>
+          <p class="text-muted">@${esc(user.username || 'scout_ph')} • ${esc(user.troop)}</p>
         </div>
       </div>
 
@@ -69,43 +78,43 @@ const ProfileVM = {
         <div class="profile-details-grid">
           <div class="detail-row">
             <span class="detail-label">Full Name</span>
-            <span class="detail-val">${user.name}</span>
+            <span class="detail-val">${esc(user.name)}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Username</span>
-            <span class="detail-val">@${user.username || 'juandelacruz_bsp'}</span>
+            <span class="detail-val">@${esc(user.username || 'juandelacruz_bsp')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Email</span>
-            <span class="detail-val">${user.email || 'Not set'}</span>
+            <span class="detail-val">${esc(user.email || 'Not set')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Phone (PH)</span>
-            <span class="detail-val">${user.phone || '09171234567'}</span>
+            <span class="detail-val">${esc(user.phone || '09171234567')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Troop / Council</span>
-            <span class="detail-val">${user.troop}</span>
+            <span class="detail-val">${esc(user.troop)}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Patrol</span>
-            <span class="detail-val">${user.patrol}</span>
+            <span class="detail-val">${esc(user.patrol)}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">BSP Rank</span>
-            <span class="detail-val">${user.rank}</span>
+            <span class="detail-val">${esc(user.rank)}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Blood Type</span>
-            <span class="detail-val">${user.bloodType || 'Unknown'}</span>
+            <span class="detail-val">${esc(user.bloodType || 'Unknown')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Known Allergies</span>
-            <span class="detail-val text-warning">${user.allergies || 'None reported'}</span>
+            <span class="detail-val text-warning">${esc(user.allergies || 'None reported')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Emergency Contact</span>
-            <span class="detail-val">${user.guardianName || 'Guardian'} (${user.guardianPhone || user.phone})</span>
+            <span class="detail-val">${esc(user.guardianName || 'Guardian')} (${esc(user.guardianPhone || user.phone)})</span>
           </div>
         </div>
 
@@ -357,16 +366,17 @@ const ProfileVM = {
 
   handleProfileSave(event) {
     event.preventDefault();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
     window.scoutState.updateProfile({
       avatar: document.getElementById('prof-avatar').value,
-      name: document.getElementById('prof-name').value.trim(),
-      username: document.getElementById('prof-username').value.trim(),
-      email: document.getElementById('prof-email').value.trim(),
-      phone: document.getElementById('prof-phone').value.trim(),
-      troop: document.getElementById('prof-troop').value.trim(),
+      name: clean(document.getElementById('prof-name').value, 80),
+      username: clean(document.getElementById('prof-username').value, 40),
+      email: clean(document.getElementById('prof-email').value, 100),
+      phone: clean(document.getElementById('prof-phone').value, 30),
+      troop: clean(document.getElementById('prof-troop').value, 100),
       rank: document.getElementById('prof-rank').value,
-      bloodType: document.getElementById('prof-blood').value.trim(),
-      allergies: document.getElementById('prof-allergies').value.trim()
+      bloodType: clean(document.getElementById('prof-blood').value, 16),
+      allergies: clean(document.getElementById('prof-allergies').value, 140)
     });
     this.closeModal('profile-modal');
     if (window.App) window.App.showToast('Profile updated!', 'success');

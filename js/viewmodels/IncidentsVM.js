@@ -34,39 +34,42 @@ const IncidentsVM = {
             <h3>No Incidents Logged</h3>
             <p>Record any first-aid treatment given during troop campouts.</p>
           </div>
-        ` : reports.map(r => `
+        ` : reports.map(r => {
+          const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+          return `
           <div class="glass-card incident-card">
             <div class="incident-card-top">
               <div>
                 <span class="status-pill ${r.severity === 'Critical' ? 'status-missing' : r.severity === 'Moderate' ? 'status-low' : 'status-ok'}">
-                  ${r.severity || 'Low'} Severity
+                  ${esc(r.severity || 'Low')} Severity
                 </span>
-                <h3 class="inc-title">${r.incidentType}</h3>
-                <span class="text-muted">📅 ${r.incidentDate} • 📍 ${r.location}</span>
+                <h3 class="inc-title">${esc(r.incidentType)}</h3>
+                <span class="text-muted">📅 ${esc(r.incidentDate)} • 📍 ${esc(r.location)}</span>
               </div>
               <div class="inc-reporter-badge">
                 <small class="text-muted">Logged by</small>
-                <strong>${r.leaderName}</strong>
+                <strong>${esc(r.leaderName)}</strong>
               </div>
             </div>
 
             <div class="inc-card-body">
-              <p><strong>Scout:</strong> ${r.scoutName}</p>
-              <p><strong>Description:</strong> ${r.description}</p>
+              <p><strong>Scout:</strong> ${esc(r.scoutName)}</p>
+              <p><strong>Description:</strong> ${esc(r.description)}</p>
               <div class="first-aid-applied-box">
                 <strong>🩹 First Aid Applied:</strong>
-                <p>${r.firstAidApplied}</p>
+                <p>${esc(r.firstAidApplied)}</p>
               </div>
-              <p><strong>Parent Notified:</strong> ${r.parentNotified ? `✅ Yes (${r.parentContactTime || 'Logged'})` : '❌ Pending'}</p>
-              <p><strong>Outcome:</strong> ${r.outcome}</p>
+              <p><strong>Parent Notified:</strong> ${r.parentNotified ? `✅ Yes (${esc(r.parentContactTime || 'Logged')})` : '❌ Pending'}</p>
+              <p><strong>Outcome:</strong> ${esc(r.outcome)}</p>
             </div>
 
             <div class="inc-card-footer">
               <button class="btn btn-sm btn-outline" onclick="window.print()">🖨️ Print</button>
-              <button class="btn btn-sm btn-outline" onclick="IncidentsVM.exportSingleReport('${r.id}')">📤 Export TXT</button>
+              <button class="btn btn-sm btn-outline" onclick="IncidentsVM.exportSingleReport('${esc(r.id)}')">📤 Export TXT</button>
             </div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `;
   },
@@ -168,18 +171,19 @@ const IncidentsVM = {
 
   handleSubmit(event) {
     event.preventDefault();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
     window.scoutState.addIncidentReport({
-      scoutName: document.getElementById('inc-scout').value.trim(),
-      leaderName: document.getElementById('inc-leader').value.trim(),
-      incidentDate: document.getElementById('inc-date').value.trim(),
-      location: document.getElementById('inc-location').value.trim(),
+      scoutName: clean(document.getElementById('inc-scout').value, 80),
+      leaderName: clean(document.getElementById('inc-leader').value, 80),
+      incidentDate: clean(document.getElementById('inc-date').value, 40),
+      location: clean(document.getElementById('inc-location').value, 100),
       incidentType: document.getElementById('inc-type').value,
       severity: document.getElementById('inc-severity').value,
-      description: document.getElementById('inc-desc').value.trim(),
-      firstAidApplied: document.getElementById('inc-treatment').value.trim(),
+      description: clean(document.getElementById('inc-desc').value, 400),
+      firstAidApplied: clean(document.getElementById('inc-treatment').value, 400),
       parentNotified: document.getElementById('inc-parent-notified').value === 'true',
       parentContactTime: 'Logged at time of report',
-      outcome: document.getElementById('inc-outcome').value.trim()
+      outcome: clean(document.getElementById('inc-outcome').value, 200)
     });
     this.closeModal();
     if (window.App) window.App.showToast('Incident report saved!', 'success');

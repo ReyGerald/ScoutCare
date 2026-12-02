@@ -1,0 +1,31 @@
+name: ScoutCare PH CI Checks
+
+on:
+  push:
+    branches: [ main, develop, "feature/**" ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate JavaScript Syntax
+        run: |
+          for file in sw.js js/*.js js/data/*.js js/viewmodels/*.js; do
+            echo "Checking $file..."
+            node --check "$file"
+          done
+
+      - name: Verify Core PWA Manifest & Config
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json', 'utf8')); console.log('manifest.json valid JSON');"
+          node -e "JSON.parse(require('fs').readFileSync('vercel.json', 'utf8')); console.log('vercel.json valid JSON');"
