@@ -44,8 +44,8 @@ const KitVM = {
     if (clearBtn) clearBtn.style.display = this.searchQuery ? 'block' : 'none';
     if (!this._debouncedSearchRender) {
       this._debouncedSearchRender = window.Sanitizer
-        ? window.Sanitizer.debounce(() => this.renderItemsGridOnly(), 250)
-        : (() => this.renderItemsGridOnly());
+        ? window.Sanitizer.debounce(() => this.renderActiveGridOnly(), 250)
+        : (() => this.renderActiveGridOnly());
     }
     this._debouncedSearchRender();
   },
@@ -59,7 +59,44 @@ const KitVM = {
     }
     const clearBtn = document.getElementById('kit-clear-search');
     if (clearBtn) clearBtn.style.display = 'none';
-    this.renderItemsGridOnly();
+    this.renderActiveGridOnly();
+  },
+
+  renderActiveGridOnly() {
+    if (this.activeTab === 'gear') {
+      this.renderGearGridOnly();
+    } else {
+      this.renderItemsGridOnly();
+    }
+  },
+
+  getFilteredGear() {
+    const allGear = window.scoutState.getState().patrolGear || [];
+    return allGear.filter(g => {
+      if (this.gearCategory !== 'All' && g.category !== this.gearCategory) return false;
+      if (this.searchQuery &&
+          !g.name.toLowerCase().includes(this.searchQuery) &&
+          !(g.assignedScout || '').toLowerCase().includes(this.searchQuery)) {
+        return false;
+      }
+      return true;
+    });
+  },
+
+  renderGearGridOnly() {
+    const grid = document.getElementById('kit-gear-grid-container');
+    if (!grid) {
+      this.render();
+      return;
+    }
+    const gear = this.getFilteredGear();
+    grid.innerHTML = gear.length === 0 ? `
+      <div class="glass-card empty-state-box">
+        <div class="empty-icon">⛺</div>
+        <h3>No Patrol Gear Found</h3>
+        <p>Adjust your search or category filter, or add new quartermaster gear.</p>
+      </div>
+    ` : gear.map(g => this.renderGearCard(g)).join('');
   },
 
   renderItemsGridOnly() {
@@ -199,18 +236,13 @@ const KitVM = {
 
   renderQuartermasterTab() {
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
-    const allGear = window.scoutState.getState().patrolGear || [];
     const medLowCount = (window.scoutState.getState().kitItems || []).filter(i => {
       const s = window.scoutState.getItemStatus(i);
       return s === 'Missing' || s === 'Need to Buy' || s === 'Expired';
     }).length;
 
     const categories = ['All', 'Camping', 'Navigation', 'Food'];
-    const gear = allGear.filter(g => {
-      if (this.gearCategory !== 'All' && g.category !== this.gearCategory) return false;
-      if (this.searchQuery && !g.name.toLowerCase().includes(this.searchQuery) && !(g.assignedScout || '').toLowerCase().includes(this.searchQuery)) return false;
-      return true;
-    });
+    const gear = this.getFilteredGear();
 
     return `
       <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -219,6 +251,18 @@ const KitVM = {
           <p class="text-muted">Tracks Camping, Navigation & Food stock, low-stock alerts, Scout borrower, return dates & offline QR tags. (${medLowCount} Medical alerts in Medical tab.)</p>
         </div>
         <button class="btn btn-sm btn-primary" onclick="KitVM.openAddGearModal()">➕ Add Patrol Gear</button>
+      </div>
+
+      <div class="kit-controls-bar" style="margin-bottom:0.65rem;">
+        <div class="search-box" style="flex:1; position:relative;">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="search" id="kit-search-input" class="input-field input-search"
+            placeholder="Search patrol gear or borrower..."
+            value="${esc(this.searchQuery)}" oninput="KitVM.setSearch(this.value)">
+          <button type="button" id="kit-clear-search" class="btn-clear-search"
+            style="display:${this.searchQuery ? 'block' : 'none'};"
+            aria-label="Clear search" onclick="KitVM.clearSearch()">✕</button>
+        </div>
       </div>
 
       <div class="category-tabs-scroll">
@@ -230,60 +274,69 @@ const KitVM = {
         <button class="category-tab" onclick="KitVM.setTab('inventory')">🩹 View Medical (${medLowCount} alerts)</button>
       </div>
 
-      <div class="kit-items-grid">
-        ${gear.map(g => {
-          const cur = Number(g.quantity) || 0;
-          const min = Number(g.minStock) || 1;
-          const remaining = cur - min;
-          const isLow = cur < min;
-          const checkedOut = g.assignedScout && !g.assignedScout.includes('Quartermaster Store');
+      <div class="kit-items-grid" id="kit-gear-grid-container">
+        ${gear.length === 0 ? `
+          <div class="glass-card empty-state-box">
+            <div class="empty-icon">⛺</div>
+            <h3>No Patrol Gear Found</h3>
+            <p>Adjust your search or category filter, or add new quartermaster gear.</p>
+          </div>
+        ` : gear.map(g => this.renderGearCard(g)).join('')}
+      </div>
+    `;
+  },
 
-          return `
-            <div class="glass-card kit-item-card ${isLow ? 'card-low' : ''}">
-              <div class="kit-item-header">
-                <span class="kit-item-cat">${esc(g.category)}</span>
-                <span class="status-pill ${isLow ? 'status-missing' : 'status-ok'}">
-                  ${isLow ? '⚠️ Low Stock' : '✅ Stocked'}
-                </span>
-              </div>
-              <h4 class="kit-item-name">${esc(g.name)}</h4>
+  renderGearCard(g) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const cur = Number(g.quantity) || 0;
+    const min = Number(g.minStock) || 1;
+    const remaining = cur - min;
+    const isLow = cur < min;
+    const checkedOut = g.assignedScout && !g.assignedScout.includes('Quartermaster Store');
 
-              <div class="kit-item-meta-row">
-                <div><strong>Current Qty:</strong> ${cur} ${esc(g.unit)}</div>
-                <div><strong>Min Stock:</strong> ${min} ${esc(g.unit)}</div>
-                <div class="${remaining < 0 ? 'text-danger font-bold' : 'text-success'}">
-                  <strong>Remaining Margin:</strong> ${remaining >= 0 ? `+${remaining}` : remaining} ${esc(g.unit)}
-                </div>
-              </div>
+    return `
+      <div class="glass-card kit-item-card ${isLow ? 'card-low' : ''}">
+        <div class="kit-item-header">
+          <span class="kit-item-cat">${esc(g.category)}</span>
+          <span class="status-pill ${isLow ? 'status-missing' : 'status-ok'}">
+            ${isLow ? '⚠️ Low Stock' : '✅ Stocked'}
+          </span>
+        </div>
+        <h4 class="kit-item-name">${esc(g.name)}</h4>
 
-              <div class="kit-purpose-box">
-                <div><strong>👤 Assigned Scout:</strong> ${esc(g.assignedScout || 'Troop Quartermaster Store')}</div>
-                ${g.returnDate ? `<div><strong>📅 Return Date:</strong> ${esc(g.returnDate)}</div>` : ''}
-                ${(g.borrowHistory && g.borrowHistory.length > 0) ? `
-                  <div class="text-muted" style="margin-top:4px;">
-                    <small><strong>Borrow Log:</strong> ${esc(g.borrowHistory[0])}</small>
-                  </div>
-                ` : ''}
-              </div>
+        <div class="kit-item-meta-row">
+          <div><strong>Current Qty:</strong> ${cur} ${esc(g.unit)}</div>
+          <div><strong>Min Stock:</strong> ${min} ${esc(g.unit)}</div>
+          <div class="${remaining < 0 ? 'text-danger font-bold' : 'text-success'}">
+            <strong>Remaining Margin:</strong> ${remaining >= 0 ? `+${remaining}` : remaining} ${esc(g.unit)}
+          </div>
+        </div>
 
-              <div class="kit-item-actions" style="flex-wrap:wrap; gap:6px;">
-                <div class="quantity-stepper">
-                  <button class="step-btn" aria-label="Decrease ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', -1)">−</button>
-                  <span class="step-val">${cur}</span>
-                  <button class="step-btn" aria-label="Increase ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', 1)">+</button>
-                </div>
-                <div class="btn-group-right" style="flex-wrap:wrap;">
-                  <button class="btn btn-sm btn-outline" onclick="KitVM.showGearQrModal('${esc(g.id)}')">📱 QR</button>
-                  ${checkedOut ? `
-                    <button class="btn btn-sm btn-success" onclick="KitVM.returnGear('${esc(g.id)}')">↩️ Return</button>
-                  ` : `
-                    <button class="btn btn-sm btn-outline-light" onclick="KitVM.openCheckoutModal('${esc(g.id)}')">📤 Borrow</button>
-                  `}
-                </div>
-              </div>
+        <div class="kit-purpose-box">
+          <div><strong>👤 Assigned Scout:</strong> ${esc(g.assignedScout || 'Troop Quartermaster Store')}</div>
+          ${g.returnDate ? `<div><strong>📅 Return Date:</strong> ${esc(g.returnDate)}</div>` : ''}
+          ${(g.borrowHistory && g.borrowHistory.length > 0) ? `
+            <div class="text-muted" style="margin-top:4px;">
+              <small><strong>Borrow Log:</strong> ${esc(g.borrowHistory[0])}</small>
             </div>
-          `;
-        }).join('')}
+          ` : ''}
+        </div>
+
+        <div class="kit-item-actions" style="flex-wrap:wrap; gap:6px;">
+          <div class="quantity-stepper">
+            <button class="step-btn" aria-label="Decrease ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', -1)">−</button>
+            <span class="step-val">${cur}</span>
+            <button class="step-btn" aria-label="Increase ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', 1)">+</button>
+          </div>
+          <div class="btn-group-right" style="flex-wrap:wrap;">
+            <button class="btn btn-sm btn-outline" onclick="KitVM.showGearQrModal('${esc(g.id)}')">📱 QR</button>
+            ${checkedOut ? `
+              <button class="btn btn-sm btn-success" onclick="KitVM.returnGear('${esc(g.id)}')">↩️ Return</button>
+            ` : `
+              <button class="btn btn-sm btn-outline-light" onclick="KitVM.openCheckoutModal('${esc(g.id)}')">📤 Borrow</button>
+            `}
+          </div>
+        </div>
       </div>
     `;
   },
@@ -326,18 +379,19 @@ const KitVM = {
       <div class="modal-overlay" id="kit-modal">
         <div class="modal-card glass-modal">
           <div class="modal-header">
-            <h3>📤 Issue / Borrow Patrol Gear</h3>
+            <h3>📤 Issue: ${esc(g.name)}</h3>
             <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
           </div>
           <form onsubmit="KitVM.handleCheckoutSubmit(event, '${esc(id)}')">
-            <p class="mb-2">Item: <strong>${esc(g.name)}</strong></p>
-            <div class="form-group">
-              <label class="form-label" for="gear-borrower">Assigned Scout / Patrol *</label>
-              <input type="text" id="gear-borrower" class="input-field" required value="Rey Gerald Timaan">
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="gear-return">Expected Return Date *</label>
-              <input type="date" id="gear-return" class="input-field" required value="2026-12-08">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="gear-borrower">Scout / Patrol *</label>
+                <input type="text" id="gear-borrower" class="input-field" required value="Rey Gerald Timaan">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="gear-return">Return Date *</label>
+                <input type="date" id="gear-return" class="input-field" required value="2026-12-08">
+              </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" onclick="KitVM.closeModal()">Cancel</button>
@@ -374,11 +428,11 @@ const KitVM = {
             <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
           </div>
           <form onsubmit="KitVM.handleAddGearSubmit(event)">
-            <div class="form-group">
-              <label class="form-label" for="pg-name">Item Name *</label>
-              <input type="text" id="pg-name" class="input-field" required placeholder="e.g. Headlamp, Tarpaulin, Trail Rice">
-            </div>
-            <div class="form-row-3">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="pg-name">Item Name *</label>
+                <input type="text" id="pg-name" class="input-field" required placeholder="e.g. Headlamp, Trail Rice">
+              </div>
               <div class="form-group">
                 <label class="form-label" for="pg-cat">Category</label>
                 <select id="pg-cat" class="input-field">
@@ -387,18 +441,20 @@ const KitVM = {
                   <option value="Food">Food</option>
                 </select>
               </div>
+            </div>
+            <div class="form-row-3">
               <div class="form-group">
-                <label class="form-label" for="pg-qty">Current Qty</label>
+                <label class="form-label" for="pg-qty">Qty</label>
                 <input type="number" id="pg-qty" class="input-field" value="2" min="0" required>
               </div>
               <div class="form-group">
                 <label class="form-label" for="pg-min">Min Stock</label>
                 <input type="number" id="pg-min" class="input-field" value="2" min="1" required>
               </div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="pg-unit">Unit</label>
-              <input type="text" id="pg-unit" class="input-field" value="pcs">
+              <div class="form-group">
+                <label class="form-label" for="pg-unit">Unit</label>
+                <input type="text" id="pg-unit" class="input-field" value="pcs" required>
+              </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" onclick="KitVM.closeModal()">Cancel</button>

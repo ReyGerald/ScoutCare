@@ -41,7 +41,25 @@ const ExpeditionMapVM = {
 
   setProvince(prov) {
     this.selectedProvince = prov;
+    const sel = document.getElementById('expedition-province-filter');
+    if (sel && sel.value !== prov) sel.value = prov;
     this.renderDynamicContentOnly();
+  },
+
+  onLeafletLoaded() {
+    if (this.activeTab === 'map' && !this.isOfflineMode &&
+        window.App && ['expedition', 'map', 'visayas'].includes(window.App.currentView)) {
+      this.renderDynamicContentOnly();
+    }
+  },
+
+  resolveActiveDestination(filteredDestinations) {
+    const list = filteredDestinations || [];
+    const inFiltered = list.find(d => d.id === this.selectedDestinationId);
+    if (inFiltered) return inFiltered;
+    const fallback = list[0] || window.VisayasDirectory.getDestinationById(this.selectedDestinationId) || VISAYAS_DESTINATIONS[0];
+    if (fallback) this.selectedDestinationId = fallback.id;
+    return fallback;
   },
 
   setType(type) {
@@ -277,7 +295,7 @@ const ExpeditionMapVM = {
     );
     const filteredVenues = this.getFilteredJamboreeVenues();
 
-    const activeDest = window.VisayasDirectory.getDestinationById(this.selectedDestinationId) || filteredDestinations[0] || VISAYAS_DESTINATIONS[0];
+    const activeDest = this.resolveActiveDestination(filteredDestinations);
     const isCurrentCampout = activeDest && currentCampoutName.toLowerCase() === activeDest.name.toLowerCase();
 
     const dirBadge = document.getElementById('expedition-dir-count');
@@ -306,7 +324,7 @@ const ExpeditionMapVM = {
     );
     const filteredVenues = this.getFilteredJamboreeVenues();
 
-    const activeDest = window.VisayasDirectory.getDestinationById(this.selectedDestinationId) || filteredDestinations[0] || VISAYAS_DESTINATIONS[0];
+    const activeDest = this.resolveActiveDestination(filteredDestinations);
     const isCurrentCampout = activeDest && currentCampoutName.toLowerCase() === activeDest.name.toLowerCase();
 
     container.innerHTML = `
@@ -857,6 +875,9 @@ const ExpeditionMapVM = {
           minZoom: 6,
           maxZoom: 15
         });
+        if (destinations.length > 0 && this.selectedProvince !== 'all') {
+          this.mapInstance.setView([destinations[0].coordinates.lat, destinations[0].coordinates.lng], 9);
+        }
 
         let tileErrors = 0;
         const tiles = window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

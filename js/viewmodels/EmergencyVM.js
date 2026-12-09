@@ -44,7 +44,13 @@ const EmergencyVM = {
     const container = document.getElementById('emergency-view');
     if (!container) return;
 
-    const user = window.scoutState.getState().currentUser;
+    const state = window.scoutState.getState();
+    const user = state.currentUser;
+    const leader = (state.users || []).find(u => u.role === 'leader') || {
+      name: 'Rochel Agad',
+      phone: '09281234567',
+      troop: 'Troop 101-BSP, Jagna Bohol Council'
+    };
 
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const tel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || ''));
@@ -100,11 +106,11 @@ const EmergencyVM = {
           </div>
         </a>
 
-        <a href="tel:09281234567" class="sos-call-card sos-leader">
+        <a href="tel:${tel(leader.phone)}" class="sos-call-card sos-leader">
           <div class="call-icon">🧭</div>
           <div class="call-details">
-            <span class="call-number">Rochel Agad (SM)</span>
-            <span class="call-label">Troop 101-BSP, Jagna Bohol Council</span>
+            <span class="call-number">${esc(leader.name)} (SM)</span>
+            <span class="call-label">${esc(leader.troop)}</span>
           </div>
         </a>
       </div>

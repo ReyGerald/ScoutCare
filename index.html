@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <title>ScoutCare PH — Philippine Boy Scout Camping & First Aid</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="styles.css">
   <meta name="theme-color" content="#0D3B2E">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
     <div class="host-branding">
       <span class="scout-fleur-icon" aria-hidden="true">⚜️</span>
       <span class="host-title"><strong>ScoutCare PH</strong></span>
-      <span class="host-badge">Laging Handa • v1.2</span>
+      <span class="host-badge">Laging Handa • v1.2.2</span>
       <span class="demo-host-pill">⚜️ Troop 101-BSP (Bohol)</span>
     </div>
     <div class="host-controls">
@@ -278,8 +278,7 @@
   <div id="modal-container"></div>
   <div id="toast-container" class="toast-stack" aria-live="polite"></div>
 
-  <!-- Leaflet & MVVM Architecture Scripts -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- MVVM Architecture Scripts (Core first, non-blocking Leaflet after) -->
   <script src="js/sanitizer.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/storage.js"></script>
@@ -301,5 +300,6 @@
   <script src="js/viewmodels/ProfileVM.js"></script>
   <script src="js/tests.js"></script>
   <script src="js/app.js"></script>
+  <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onload="window.ExpeditionMapVM?.onLeafletLoaded?.()"></script>
 </body>
 </html>

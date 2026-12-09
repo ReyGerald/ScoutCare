@@ -19,14 +19,42 @@ const MedicineVM = {
     this.render();
   },
 
+  getManilaTimeParts() {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000));
+    const hours = phNow.getUTCHours();
+    const minutes = phNow.getUTCMinutes();
+    return {
+      todayStr: phNow.toISOString().split('T')[0],
+      hours,
+      minutes,
+      currentMinutesOfDay: hours * 60 + minutes,
+      currentTimeStr: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+    };
+  },
+
+  parseTimeString(raw) {
+    const s = String(raw || '').trim().toUpperCase();
+    const match = s.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/);
+    if (!match) return null;
+    let h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const mer = match[3];
+    if (m < 0 || m > 59) return null;
+    if (mer) {
+      if (h < 1 || h > 12) return null;
+      if (mer === 'PM' && h < 12) h += 12;
+      if (mer === 'AM' && h === 12) h = 0;
+    } else if (h < 0 || h > 23) {
+      return null;
+    }
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  },
+
   getTodayDoseEvents() {
     const state = window.scoutState.getState();
     const medicines = state.medicines.filter(m => m.active);
     const logs = state.doseLogs || [];
-    const now = new Date();
-    const phNow = new Date(now.getTime() + (8 * 60 * 60 * 1000));
-    const todayStr = phNow.toISOString().split('T')[0];
-    const currentMinutesOfDay = now.getHours() * 60 + now.getMinutes();
+    const { todayStr, currentMinutesOfDay } = this.getManilaTimeParts();
 
     const events = [];
 
@@ -543,8 +571,8 @@ const MedicineVM = {
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label" for="med-times">Times (24h, comma-separated) *</label>
-                <input type="text" id="med-times" class="input-field" required value="${esc((med.scheduleTimes || []).join(', '))}">
+                <label class="form-label" for="med-times">Times (24h or AM/PM, comma-separated) *</label>
+                <input type="text" id="med-times" class="input-field" placeholder="e.g. 08:00, 10:20 AM, 8:00 PM" required value="${esc((med.scheduleTimes || []).join(', '))}">
               </div>
             </div>
             <div class="form-row-2">
@@ -585,15 +613,11 @@ const MedicineVM = {
     const timesRaw = document.getElementById('med-times').value;
 
     const scheduleTimes = timesRaw.split(',')
-      .map(t => t.trim())
-      .filter(t => /^\d{1,2}:\d{2}$/.test(t))
-      .map(t => {
-        const [h, m] = t.split(':');
-        return `${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
-      });
+      .map(t => this.parseTimeString(t))
+      .filter(Boolean);
 
     if (scheduleTimes.length === 0) {
-      if (window.App) window.App.showToast('Enter at least one valid HH:MM time (e.g., 08:00, 20:00).', 'warning');
+      if (window.App) window.App.showToast('Enter at least one valid time (e.g., 08:00, 10:20 AM, 20:00).', 'warning');
       return;
     }
 
@@ -674,8 +698,7 @@ const MedicineVM = {
     const settings = window.scoutState.getState().settings || {};
     if (!settings.notificationsEnabled) return;
 
-    const now = new Date();
-    const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const { currentTimeStr } = this.getManilaTimeParts();
     const events = this.getTodayDoseEvents();
 
     // Check scheduled exact match or expired Snooze timer

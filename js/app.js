@@ -340,6 +340,9 @@ const App = {
     const targetEl = document.getElementById(targetId);
     if (targetEl) targetEl.classList.add('active');
 
+    const modalContainer = document.getElementById('modal-container');
+    if (modalContainer && modalContainer.innerHTML) modalContainer.innerHTML = '';
+
     this.updateBottomNav(viewId);
 
     const viewport = document.getElementById('phone-scroll-content');
@@ -402,19 +405,27 @@ const App = {
     }
   },
 
-  showToast(message, type = 'info', duration = 3800) {
+  showToast(message, type = 'info', duration = 2400) {
     const container = document.getElementById('toast-container');
     if (!container) return;
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+    container.innerHTML = '';
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
     toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
     const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : type === 'danger' ? '🚨' : 'ℹ️';
     toast.innerHTML = `<span aria-hidden="true">${icon}</span><span class="toast-text">${esc(message)}</span><button class="toast-close" aria-label="Dismiss notification" onclick="this.parentElement.remove()">✕</button>`;
     container.appendChild(toast);
-    setTimeout(() => {
-      toast.classList.add('fade-out');
-      setTimeout(() => toast.remove(), 350);
+    this._toastTimer = setTimeout(() => {
+      if (toast.isConnected) {
+        toast.classList.add('fade-out');
+        setTimeout(() => toast.remove(), 250);
+      }
     }, duration);
   },
 

@@ -273,8 +273,12 @@ const FirstAidVM = {
     return copy;
   },
 
-  prepareShuffledQuiz(topicId) {
-    const bank = (window.QUIZ_BANK && window.QUIZ_BANK[topicId]) || (window.QUIZ_BANK && window.QUIZ_BANK.first_aid) || [];
+  prepareShuffledQuiz(topicOrLessonId) {
+    const bank =
+      (window.QUIZ_BANK && window.QUIZ_BANK[topicOrLessonId]) ||
+      (this.quizzes && this.quizzes[topicOrLessonId]) ||
+      (window.QUIZ_BANK && window.QUIZ_BANK.first_aid) ||
+      [];
     const shuffledQuestions = this.shuffleArray(bank).map(item => {
       const taggedOpts = item.options.map((text, idx) => ({ text, isCorrect: idx === item.answer }));
       const shuffledOpts = this.shuffleArray(taggedOpts);
@@ -291,10 +295,12 @@ const FirstAidVM = {
   },
 
   startQuiz(topicOrLessonId) {
-    const topicMap = window.QUIZ_BANK && window.QUIZ_BANK[topicOrLessonId] ? topicOrLessonId : 'first_aid';
-    this.quizTopicId = topicMap;
-    this.quizSourceLessonId = topicOrLessonId.startsWith('lesson-') ? topicOrLessonId : null;
-    this.prepareShuffledQuiz(topicMap);
+    const isBank = !!(window.QUIZ_BANK && window.QUIZ_BANK[topicOrLessonId]);
+    const isLesson = !!(this.quizzes && this.quizzes[topicOrLessonId]);
+    const resolvedId = (isBank || isLesson) ? topicOrLessonId : 'first_aid';
+    this.quizTopicId = resolvedId;
+    this.quizSourceLessonId = String(resolvedId).startsWith('lesson-') ? resolvedId : null;
+    this.prepareShuffledQuiz(resolvedId);
     this.activeTab = 'quiz';
     this.render();
   },
@@ -429,7 +435,12 @@ const FirstAidVM = {
   renderQuizView(scores) {
     const topicId = this.quizTopicId || 'first_aid';
     const topics = window.QUIZ_TOPICS || [];
-    const currentTopic = topics.find(t => t.id === topicId) || { title: 'Scout Knowledge Quiz', badge: '✍️', desc: '10 randomized questions' };
+    const sourceLesson = this.quizSourceLessonId ? this.lessons.find(l => l.id === this.quizSourceLessonId) : null;
+    const currentTopic = topics.find(t => t.id === topicId) || {
+      title: sourceLesson ? `Lesson Check: ${sourceLesson.title}` : 'Scout Knowledge Quiz',
+      badge: sourceLesson ? sourceLesson.icon : '✍️',
+      desc: sourceLesson ? 'Lesson check quiz' : '10 randomized questions'
+    };
     if (this.activeQuizQuestions.length === 0) {
       this.prepareShuffledQuiz(topicId);
     }
@@ -482,7 +493,9 @@ const FirstAidVM = {
                 } else if (userAns === oIdx) cls = 'option-selected';
 
                 return `
-                  <div class="quiz-option ${cls}" role="button" tabindex="0" onclick="${this.quizSubmitted ? '' : `FirstAidVM.selectQuizAnswer(${qIdx}, ${oIdx})`}">
+                  <div class="quiz-option ${cls}" role="button" tabindex="0"
+                    onclick="${this.quizSubmitted ? '' : `FirstAidVM.selectQuizAnswer(${qIdx}, ${oIdx})`}"
+                    onkeydown="${this.quizSubmitted ? '' : `if(event.key==='Enter'||event.key===' '){event.preventDefault();FirstAidVM.selectQuizAnswer(${qIdx}, ${oIdx});}`}">
                     <span>${userAns === oIdx ? '●' : '○'}</span>
                     <span>${opt}</span>
                   </div>

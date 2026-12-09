@@ -146,6 +146,33 @@ const TestSuite = {
     const gear = window.scoutState.getState().patrolGear || [];
     const hasCats = ['Camping', 'Navigation', 'Food'].every(c => gear.some(g => g.category === c));
     this.assert('Quartermaster Gear: Tracks Camping, Navigation, and Food stock', gear.length >= 10 && hasCats, `Count=${gear.length}`);
+
+    if (window.MedicineVM && typeof window.MedicineVM.parseTimeString === 'function') {
+      const t1 = window.MedicineVM.parseTimeString('10:20 AM');
+      const t2 = window.MedicineVM.parseTimeString('2:30 PM');
+      const t3 = window.MedicineVM.parseTimeString('12:00 AM');
+      const tBad = window.MedicineVM.parseTimeString('25:99');
+      this.assert('Med Time Parser: Converts 12h AM/PM and rejects invalid times', t1 === '10:20' && t2 === '14:30' && t3 === '00:00' && tBad === null, `${t1}, ${t2}, ${t3}`);
+    }
+
+    if (window.FirstAidVM) {
+      const origTab = window.FirstAidVM.activeTab;
+      const origTopic = window.FirstAidVM.quizTopicId;
+      window.FirstAidVM.startQuiz('lesson-3');
+      const isBurnLesson = window.FirstAidVM.quizTopicId === 'lesson-3' && window.FirstAidVM.activeQuizQuestions.length >= 1;
+      window.FirstAidVM.startQuiz(origTopic || 'first_aid');
+      window.FirstAidVM.activeTab = origTab;
+      this.assert('Lesson Quizzes: Lesson-specific quiz loads matching lesson questions', isBurnLesson, `Loaded=${window.FirstAidVM.quizTopicId}`);
+    }
+
+    if (window.ExpeditionMapVM && window.VisayasDirectory) {
+      const origSel = window.ExpeditionMapVM.selectedDestinationId;
+      window.ExpeditionMapVM.selectedDestinationId = 'cebu-1';
+      const boholList = window.VisayasDirectory.filterDestinations('Bohol', 'all', '');
+      const resolved = window.ExpeditionMapVM.resolveActiveDestination(boholList);
+      window.ExpeditionMapVM.selectedDestinationId = origSel;
+      this.assert('Province Sync: Auto-selects filtered province destination cleanly', resolved && resolved.province === 'Bohol', resolved ? resolved.name : 'none');
+    }
   },
 
   showTestModal() {

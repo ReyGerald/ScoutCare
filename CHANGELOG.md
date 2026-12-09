@@ -2,6 +2,20 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.2.2] - Phone UX, Toasts & Bug-Fix Patch (`main`)
+### Fixed
+- **Non-Stacking Material Snackbar (`js/app.js`, `styles.css`):** Replaced stacking toast banners with a single compact, auto-dismissing snackbar pill (`2.4s`) and auto-cleared open modals on route changes so rapid taps never cover the screen.
+- **Phone-Friendly Compact Bottom-Sheet Modals (`styles.css`, `KitVM.js`):** Capped mobile bottom-sheet dialogs at `48dvh`, compacted modal spacing/grids (e.g. **Add Quartermaster Gear** & **Borrow** modals fit cleanly in two rows without covering the upper half of phone screens), and raised `.modal-overlay` (`z-index: 2000`) & `.floating-banner-card` (`z-index: 1900`) above Leaflet map controls.
+- **Patrol Gear Search (`KitVM.js`):** Added debounced live search input inside the Patrol Gear tab with partial grid rendering so typing never closes the mobile keyboard.
+- **Expedition Province Sync & Non-Blocking Map (`ExpeditionMapVM.js`, `index.html`):** Auto-switches destination spotlight & pans Leaflet when filtering by province, syncs `#expedition-province-filter` with SVG island clicks, and loads external Leaflet CSS/JS asynchronously so weak cellular signal never delays app boot.
+- **Lesson-Specific Quizzes (`FirstAidVM.js`):** "Take Lesson Quiz" from Lessons 1–10 now opens the matching lesson quiz questions instead of overwriting all lessons with generic First Aid questions, plus keyboard Enter/Space support on quiz options and Dashboard Expedition card.
+- **Dynamic Leader SOS & Priority ICE QR (`EmergencyVM.js`, `ProfileVM.js`):** SOS Leader dial now reads dynamically from `state.users` (`role === 'leader'`), and ICE QR payloads place `SOS:` & `BLOOD:` first so 106-char QR capacity never truncates emergency phone numbers.
+- **12h AM/PM & Manila Time Support (`MedicineVM.js`):** Accepts both 24h (`20:00`) and 12h AM/PM (`10:20 AM`, `2:30 PM`) dose times and standardizes reminder checks to UTC+8 (`Asia/Manila`).
+- **Light Theme Contrast (`styles.css`, `DashboardVM.js`):** Fixed low-contrast yellow/mint/slate text on Expedition cards, permit badges, suitability pills, and Dashboard spotlight tags when using Light Mode.
+
+## [1.2.1] - Troop 101-BSP Bohol Roster
+- Updated active Troop 101-BSP accounts for Rey Gerald Timaan (Scout), Mary Grace Timaan (Guardian), and Rochel Agad (Scoutmaster).
+
 ## [1.2.0] - Phase 2 (`feature/phase2-scouting-suite`)
 ### Added
 - **Pure-JS 100% Offline QR Generator (`js/qr.js`):** Real ISO/IEC 18004 SVG QR codes rendered offline with zero internet dependencies.

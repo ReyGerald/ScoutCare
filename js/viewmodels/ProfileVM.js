@@ -61,7 +61,7 @@ const ProfileVM = {
       ? ['Protected under BSP Privacy Firewall (Viewable by Scout & Guardian)']
       : (state.medicines || []).filter(m => m.active).map(m => `${m.name} (${m.dosage})`);
 
-    const icePayload = `ICE|${user.name}|${user.bloodType || 'N/A'}|ALL:${user.allergies || 'None'}|COND:${user.medicalConditions || 'None'}|SOS:${user.guardianPhone || user.phone}|${user.troop}`;
+    const icePayload = `SOS:${user.guardianPhone || user.phone || '911'}|BLOOD:${user.bloodType || 'N/A'}|${user.name}|ALL:${user.allergies || 'None'}|COND:${user.medicalConditions || 'None'}|${user.troop}`;
     const qrSvg = window.OfflineQR ? window.OfflineQR.toSvg(icePayload, 128) : '';
 
     return `

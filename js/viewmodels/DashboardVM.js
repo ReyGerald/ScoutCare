@@ -50,7 +50,7 @@ const DashboardVM = {
         <div class="glass-card campout-countdown-card">
           <div class="campout-top">
             <div>
-              <span class="badge-tag" style="background:rgba(245,158,11,0.25); color:#FCD116;">⛺ Upcoming Campout</span>
+              <span class="badge-tag campout-spotlight-badge">⛺ Upcoming Campout</span>
               <h3>${esc(campout.title || 'Troop Weekend Camp')}</h3>
               <p class="text-muted">📍 ${esc(campout.location)} • 📅 ${esc(campout.date)}</p>
             </div>
@@ -67,10 +67,10 @@ const DashboardVM = {
         </div>
 
         <!-- Visayas Expedition Quick Access Banner -->
-        <div class="glass-card expedition-quick-banner" onclick="App.navigateTo('expedition')" role="button" tabindex="0" style="cursor: pointer; border-left: 4px solid #10b981;">
+        <div class="glass-card expedition-quick-banner" onclick="App.navigateTo('expedition')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigateTo('expedition');}" role="button" tabindex="0" style="cursor: pointer; border-left: 4px solid #10b981;">
           <div style="display:flex; justify-content:space-between; align-items:center; height:100%;">
             <div>
-              <span class="badge-tag" style="background:rgba(16,185,129,0.25); color:#6EE7B7;">⚜️ Visayas Camping Directory</span>
+              <span class="badge-tag suitability-pill">⚜️ Visayas Camping Directory</span>
               <h4 style="margin:4px 0 2px 0;">🗺️ Visayas Scout Expedition Map</h4>
               <p class="text-muted" style="margin:0; font-size:12px;">Browse 48 main campsites & 30 Jamboree venues across Cebu, Bohol, Antique, Negros, Siquijor & Samar.</p>
             </div>
