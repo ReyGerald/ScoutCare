@@ -88,8 +88,14 @@ ScoutCare/
 
 ---
 
-## 🚀 Running Locally
+## 🚀 Running Locally & Android APK
 
+### Option 1: Install Android APK (Infinix GT 20 Pro & Android 7.0+)
+1. Open [**Latest ScoutCare PH APK Download**](https://github.com/ReyGerald/ScoutCare/releases/latest/download/ScoutCare-PH.apk) on your Android phone (or tap **Settings → Scan QR to Phone** inside the web app).
+2. Tap the downloaded `ScoutCare-PH.apk` and allow **"Install unknown apps"** when prompted.
+3. All offline first-aid lessons, 78 Visayas expedition sites, QR ICE card, and medicine reminders work offline out of the box.
+
+### Option 2: Run Locally on Windows
 1. **Windows One-Click**: Double-click `start.bat` to launch the built-in PowerShell server at `http://localhost:8080/`.
 2. **PowerShell**:
    ```powershell

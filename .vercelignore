@@ -1,0 +1,12 @@
+# Ignore Capacitor / Native Android build folders from static Vercel PWA deploys
+node_modules/
+android/
+www/
+resources/
+scripts/
+dist/
+*.apk
+package.json
+package-lock.json
+capacitor.config.json
+.github/

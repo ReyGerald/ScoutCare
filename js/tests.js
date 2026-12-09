@@ -173,6 +173,11 @@ const TestSuite = {
       window.ExpeditionMapVM.selectedDestinationId = origSel;
       this.assert('Province Sync: Auto-selects filtered province destination cleanly', resolved && resolved.province === 'Bohol', resolved ? resolved.name : 'none');
     }
+
+    const apkUrl = window.ProfileVM && window.ProfileVM.APK_DOWNLOAD_URL;
+    const nativeSafe = window.App && typeof window.App.isNativeApp === 'function' && window.App.isNativeApp() === false;
+    const qrApkSvg = apkUrl && window.OfflineQR ? window.OfflineQR.toSvg(apkUrl, 120) : '';
+    this.assert('Android APK Release Bridge: Download URL & offline phone QR valid', Boolean(apkUrl && nativeSafe && qrApkSvg.includes('<svg')), apkUrl || 'missing');
   },
 
   showTestModal() {

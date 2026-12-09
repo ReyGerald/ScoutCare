@@ -382,6 +382,44 @@ const ProfileVM = {
           <button class="btn btn-outline" onclick="window.TestSuite.showTestModal()">🧪 Run Automated Tests</button>
         </div>
       </div>
+
+      <!-- Android APK Card (Infinix GT 20 Pro / Offline Native App) -->
+      <div class="glass-card">
+        <h3>📱 Android App (APK) — Infinix GT 20 Pro</h3>
+        ${window.App && window.App.isNativeApp && window.App.isNativeApp() ? `
+          <p class="text-success" style="margin-bottom:0.4rem;">✅ Running Native Android App (<code>ph.scoutcare.app</code>) — 100% Offline Bundle & Native Alarms Active.</p>
+        ` : `
+          <p class="text-muted" style="margin-bottom:0.65rem;">Download the standalone Android 14 APK for 100% offline use in mountain dead zones & native medicine dose notifications.</p>
+          <div class="backup-actions-grid">
+            <a class="btn btn-primary" href="${this.APK_DOWNLOAD_URL}" target="_blank" rel="noopener">📦 Download ScoutCare-PH.apk</a>
+            <button class="btn btn-outline" onclick="ProfileVM.openApkQrModal()">📲 Scan QR to Phone</button>
+            <a class="btn btn-outline" href="${this.RELEASES_URL}" target="_blank" rel="noopener">🌐 GitHub Releases</a>
+          </div>
+        `}
+      </div>
+    `;
+  },
+
+  APK_DOWNLOAD_URL: 'https://github.com/ReyGerald/ScoutCare/releases/latest/download/ScoutCare-PH.apk',
+  RELEASES_URL: 'https://github.com/ReyGerald/ScoutCare/releases',
+
+  openApkQrModal() {
+    const svg = window.OfflineQR ? window.OfflineQR.toSvg(this.APK_DOWNLOAD_URL, 170) : '';
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="apk-qr-modal">
+        <div class="modal-card glass-modal" style="text-align:center;">
+          <div class="modal-header">
+            <h3>📲 Download APK on Infinix GT 20 Pro</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('apk-qr-modal')?.remove()">✕</button>
+          </div>
+          <p class="text-muted" style="font-size:0.82rem; margin-bottom:0.5rem;">Scan with your phone camera to download <strong>ScoutCare-PH.apk</strong> directly from GitHub Releases:</p>
+          <div style="background:#FFF; display:inline-block; padding:8px; border-radius:10px; margin:0.4rem auto;">${svg}</div>
+          <div class="modal-footer">
+            <a class="btn btn-sm btn-primary" href="${this.APK_DOWNLOAD_URL}" target="_blank" rel="noopener">📦 Direct Link</a>
+            <button class="btn btn-sm btn-outline" onclick="document.getElementById('apk-qr-modal')?.remove()">Close</button>
+          </div>
+        </div>
+      </div>
     `;
   },
 

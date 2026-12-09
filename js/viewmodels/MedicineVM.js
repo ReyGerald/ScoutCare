@@ -12,6 +12,67 @@ const MedicineVM = {
       }
     });
     this.startReminderChecker();
+    this.syncNativeNotifications(false);
+  },
+
+  getNativeNotifications() {
+    if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.LocalNotifications) {
+      return window.Capacitor.Plugins.LocalNotifications;
+    }
+    return null;
+  },
+
+  async syncNativeNotifications(requestIfPrompt = false) {
+    const native = this.getNativeNotifications();
+    if (!native) return;
+    const settings = window.scoutState.getState().settings || {};
+    if (!settings.notificationsEnabled) return;
+    try {
+      let perm = await native.checkPermissions();
+      if (perm.display !== 'granted') {
+        if (!requestIfPrompt) return;
+        perm = await native.requestPermissions();
+      }
+      if (perm.display !== 'granted') return;
+
+      if (typeof native.createChannel === 'function') {
+        await native.createChannel({
+          id: 'scoutcare-meds',
+          name: 'Medicine Dose Reminders',
+          description: 'Supervised prescription dose reminders (Never double dose)',
+          importance: 5,
+          vibration: true
+        }).catch(() => {});
+      }
+
+      const pending = await native.getPending().catch(() => ({ notifications: [] }));
+      if (pending.notifications && pending.notifications.length > 0) {
+        await native.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) }).catch(() => {});
+      }
+
+      const state = window.scoutState.getState();
+      const maskLockScreen = settings.maskMedicineNamesOnLockScreen !== false;
+      const toSchedule = [];
+      let nid = 1001;
+      (state.medicines || []).filter(m => m.active).forEach(med => {
+        (med.scheduleTimes || []).forEach(time => {
+          const [h, m] = time.split(':').map(Number);
+          if (Number.isNaN(h) || Number.isNaN(m)) return;
+          toSchedule.push({
+            id: nid++,
+            title: '⏰ ScoutCare PH — Dose Reminder',
+            body: maskLockScreen
+              ? 'Supervised Scout medicine reminder is due. Open app safely.'
+              : `${med.name} (${med.dosage}) at ${time}. NEVER double dose.`,
+            channelId: 'scoutcare-meds',
+            schedule: { on: { hour: h, minute: m }, allowWhileIdle: true }
+          });
+        });
+      });
+      if (toSchedule.length > 0) {
+        await native.schedule({ notifications: toSchedule });
+      }
+    } catch (_) {}
   },
 
   setActiveTab(tab) {
@@ -161,16 +222,18 @@ const MedicineVM = {
           <div>
             <strong>🔔 Live Dose Alarms & Vibration</strong>
             <small class="text-muted" style="display:block;">
-              ${typeof Notification === 'undefined'
-                ? 'Browser notifications unsupported; in-app popup & chime active.'
-                : Notification.permission === 'granted'
-                  ? '✅ Push Alerts + Sound + Android Vibration Active (while browser/PWA open).'
-                  : 'Tap Enable Alerts to get notification popups + vibration when doses arrive.'}
+              ${this.getNativeNotifications()
+                ? '✅ Native Android Alarm & Vibration Channel Ready (LocalNotifications).'
+                : typeof Notification === 'undefined'
+                  ? 'Browser notifications unsupported; in-app popup & chime active.'
+                  : Notification.permission === 'granted'
+                    ? '✅ Push Alerts + Sound + Android Vibration Active (while browser/PWA open).'
+                    : 'Tap Enable Alerts to get notification popups + vibration when doses arrive.'}
             </small>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${typeof Notification !== 'undefined' && Notification.permission !== 'granted' ? `
-              <button class="btn btn-sm btn-primary" onclick="MedicineVM.requestNotificationPermission()">🔔 Enable Alerts</button>
+            ${(this.getNativeNotifications() || (typeof Notification !== 'undefined' && Notification.permission !== 'granted')) ? `
+              <button class="btn btn-sm btn-primary" onclick="MedicineVM.requestNotificationPermission()">🔔 ${this.getNativeNotifications() ? 'Sync Alarms' : 'Enable Alerts'}</button>
             ` : ''}
             <button class="btn btn-sm btn-outline" onclick="MedicineVM.triggerTestAlarm()">⏰ Test Alarm</button>
           </div>
@@ -641,6 +704,7 @@ const MedicineVM = {
       window.scoutState.addMedicine(payload);
       if (window.App) window.App.showToast(`Scheduled ${name}!`, 'success');
     }
+    this.syncNativeNotifications(false);
     this.closeModal('med-modal');
   },
 
@@ -649,6 +713,7 @@ const MedicineVM = {
     const label = med ? med.name : 'this medicine';
     if (confirm(`Remove "${label}" from active prescriptions?`)) {
       window.scoutState.deleteMedicine(id);
+      this.syncNativeNotifications(false);
       if (window.App) window.App.showToast(`Removed ${label}.`, 'info');
     }
   },
@@ -676,6 +741,21 @@ const MedicineVM = {
   },
 
   async requestNotificationPermission() {
+    const native = this.getNativeNotifications();
+    if (native) {
+      try {
+        const res = await native.requestPermissions();
+        await this.syncNativeNotifications(true);
+        if (window.App) {
+          window.App.showToast(
+            res.display === 'granted' ? '✅ Native Android Dose Alarms synced!' : '⚠️ Allow Notifications in Android Settings for background alerts.',
+            res.display === 'granted' ? 'success' : 'warning'
+          );
+        }
+      } catch (_) {}
+      this.render();
+      return;
+    }
     if (typeof Notification === 'undefined') {
       if (window.App) window.App.showToast('Notifications not supported on this browser.', 'warning');
       return;
@@ -736,21 +816,39 @@ const MedicineVM = {
   },
 
   fireDoseAlert(ev, isTest = false) {
-    // 1. Vibration on Android Chrome/Edge
-    if (navigator.vibrate) {
-      try { navigator.vibrate([300, 150, 300, 150, 450]); } catch (e) {}
-    }
+    // 1. Vibration on Android (Capacitor Haptics or Web Vibrate)
+    try {
+      if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Haptics) {
+        window.Capacitor.Plugins.Haptics.vibrate({ duration: 400 }).catch(() => {});
+      } else if (navigator.vibrate) {
+        navigator.vibrate([300, 150, 300, 150, 450]);
+      }
+    } catch (e) {}
     // 2. Audible Chime
     if (window.AudioEngine) window.AudioEngine.playChime();
 
-    // 3. System / Android Web Notification (Respecting Lock Screen Masking Privacy)
+    // 3. Native Android or Web Notification (Respecting Lock Screen Masking Privacy)
     const maskLockScreen = window.scoutState.getState().settings?.maskMedicineNamesOnLockScreen !== false;
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    const notifBody = maskLockScreen
+      ? 'A supervised Scout health reminder is due. Open ScoutCare PH to verify safely.'
+      : `${ev.medicineName} (${ev.dosage}) is due at ${ev.timeOnly}. NEVER double dose!`;
+
+    const native = this.getNativeNotifications();
+    if (native) {
+      try {
+        native.schedule({
+          notifications: [{
+            id: Math.floor(Date.now() % 100000),
+            title: '⏰ ScoutCare PH — Dose Reminder',
+            body: notifBody,
+            channelId: 'scoutcare-meds'
+          }]
+        }).catch(() => {});
+      } catch (e) {}
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       try {
         new Notification('⏰ ScoutCare PH — Dose Reminder', {
-          body: maskLockScreen
-            ? 'A supervised Scout health reminder is due. Open ScoutCare PH to verify safely.'
-            : `${ev.medicineName} (${ev.dosage}) is due at ${ev.timeOnly}. NEVER double dose!`,
+          body: notifBody,
           icon: './assets/icon-192.png',
           tag: `dose-${ev.medicineId}`
         });

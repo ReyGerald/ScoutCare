@@ -17,6 +17,20 @@ desktop.ini
 npm-debug.log*
 node_modules/
 
+# Capacitor / Native Android Build Artifacts
+www/
+resources/
+dist/
+*.apk
+*.aab
+*.keystore
+*.jks
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/local.properties
+
 # Personal Backups
 *Backup*.json
 *Incident-Report*.txt

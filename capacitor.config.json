@@ -1,0 +1,19 @@
+{
+  "appId": "ph.scoutcare.app",
+  "appName": "ScoutCare PH",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_scoutcare",
+      "iconColor": "#2D6A4F"
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#0D3B2E"
+    }
+  }
+}

@@ -66,11 +66,17 @@ const App = {
   deferredInstallPrompt: null,
   _swRegistration: null,
   _hadControllerOnBoot: false,
+  _lastBackPressAt: 0,
+
+  isNativeApp() {
+    return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  },
 
   init() {
     console.log('🇵🇭 Initializing ScoutCare PH...');
     this.applyTheme();
     this.setupEventListeners();
+    this.initNativeBridge();
     this.setupInstallPrompt();
     this.updateClock();
     setInterval(() => this.updateClock(), 30000);
@@ -98,7 +104,43 @@ const App = {
     this.initServiceWorker();
   },
 
+  initNativeBridge() {
+    if (!this.isNativeApp()) return;
+    const plugins = window.Capacitor?.Plugins || {};
+
+    try {
+      if (plugins.StatusBar) {
+        plugins.StatusBar.setBackgroundColor({ color: '#0D3B2E' }).catch(() => {});
+        plugins.StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
+      }
+    } catch (_) {}
+
+    try {
+      if (plugins.App && typeof plugins.App.addListener === 'function') {
+        plugins.App.addListener('backButton', () => {
+          const openModal = document.querySelector('#modal-container .modal-overlay');
+          if (openModal) {
+            document.getElementById('modal-container').innerHTML = '';
+            return;
+          }
+          if (this.currentView && this.currentView !== 'dashboard') {
+            this.navigateTo('dashboard');
+            return;
+          }
+          const now = Date.now();
+          if (now - this._lastBackPressAt < 2000) {
+            plugins.App.exitApp();
+          } else {
+            this._lastBackPressAt = now;
+            this.showToast('Press back again to exit ScoutCare PH', 'info', 1800);
+          }
+        });
+      }
+    } catch (_) {}
+  },
+
   initServiceWorker() {
+    if (this.isNativeApp()) return;
     if (!('serviceWorker' in navigator)) return;
     if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
 
@@ -163,6 +205,7 @@ const App = {
   },
 
   setupInstallPrompt() {
+    if (this.isNativeApp()) return;
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     if (isStandalone) return;
     if (localStorage.getItem('scoutcare_install_dismissed') === '1') return;
@@ -178,7 +221,7 @@ const App = {
       }
     });
 
-    // Also offer helpful manual PWA hint on Android Chrome/Edge if event hasn't fired yet
+    // Also offer helpful manual PWA / APK hint on Android Chrome/Edge if event hasn't fired yet
     if (/Android/i.test(ua) && isSupportedBrowser) {
       setTimeout(() => {
         if (!this.deferredInstallPrompt && !localStorage.getItem('scoutcare_install_dismissed')) {
@@ -189,18 +232,21 @@ const App = {
   },
 
   showInstallBanner(manualHint = false) {
+    if (this.isNativeApp()) return;
     const banner = document.getElementById('pwa-install-banner');
     if (!banner) return;
     banner.hidden = false;
+    const apkUrl = window.ProfileVM?.APK_DOWNLOAD_URL || 'https://github.com/ReyGerald/ScoutCare/releases/latest/download/ScoutCare-PH.apk';
     banner.innerHTML = `
       <div class="floating-banner-inner">
         <div class="floating-banner-icon" aria-hidden="true">📲</div>
         <div class="floating-banner-text">
           <strong>Install ScoutCare PH</strong>
-          <small>${manualHint ? 'Tap browser menu ⋮ → "Install app" for offline camp use.' : 'Use ScoutCare offline during camp.'}</small>
+          <small>${manualHint ? 'Install PWA or download native Android APK for offline camp.' : 'Use ScoutCare offline during camp.'}</small>
         </div>
         <div class="floating-banner-actions">
           ${this.deferredInstallPrompt ? `<button class="btn btn-sm btn-primary" onclick="App.triggerInstallApp()">Install App</button>` : ''}
+          <a class="btn btn-sm btn-outline-light" href="${apkUrl}" target="_blank" rel="noopener">📦 APK</a>
           <button class="btn btn-sm btn-outline" onclick="App.dismissInstallBanner()" aria-label="Dismiss install banner">✕</button>
         </div>
       </div>

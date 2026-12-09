@@ -2,6 +2,14 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.3.0] - Native Android APK Packaging (`ph.scoutcare.app`)
+### Added
+- **Capacitor 6 Native Android Project (`android/`):** Packaged ScoutCare PH as a 100% offline installable Android 14 (API 34) APK tuned for the **Infinix GT 20 Pro** (`viewport-fit=cover`, safe-area header/bottom-nav padding, and `#0D3B2E` native status bar).
+- **Native Android Bridge (`js/app.js`, `js/viewmodels/MedicineVM.js`):** Handles Android hardware/gesture Back button cleanly, uses Capacitor `Haptics` + `LocalNotifications` channel (`scoutcare-meds`) for native medicine dose alerts (`POST_NOTIFICATIONS` / `SCHEDULE_EXACT_ALARM`), and hides browser PWA prompts inside the APK.
+- **Automated Cloud APK Build & Release (`.github/workflows/build-android-apk.yml`):** Compiles a ready-to-install `ScoutCare-PH.apk` via GitHub Actions on every release tag (`v*`) and publishes it directly to GitHub Releases.
+- **In-App APK Download & Phone QR (`ProfileVM.js`, `app.js`):** Added one-tap `ScoutCare-PH.apk` download and offline scan-to-phone QR code in Settings while keeping Vercel PWA hosting strictly static via `.vercelignore`.
+- **High-Res Adaptive App Icons (`scripts/generate-icons.js`):** Fixed `assets/icon-512.png` to true `512×512` and generated crisp Android adaptive icons & dark forest splash screens (`74` generated assets).
+
 ## [1.2.2] - Phone UX, Toasts & Bug-Fix Patch (`main`)
 ### Fixed
 - **Non-Stacking Material Snackbar (`js/app.js`, `styles.css`):** Replaced stacking toast banners with a single compact, auto-dismissing snackbar pill (`2.4s`) and auto-cleared open modals on route changes so rapid taps never cover the screen.
