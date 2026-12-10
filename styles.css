@@ -2440,3 +2440,65 @@ body.auth-locked .desktop-sidebar {
   flex-wrap: wrap;
   margin-top: 0.55rem;
 }
+
+.totals-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+
+@media (min-width: 640px) {
+  .totals-mini-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .totals-mini-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.totals-mini-tile {
+  background: rgba(0, 0, 0, 0.20);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 0.6rem 0.7rem;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.totals-mini-tile:hover {
+  transform: translateY(-2px);
+  background: var(--glass-bg-hover);
+}
+
+[data-theme="light"] .totals-mini-tile {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.totals-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.05rem;
+  margin-bottom: 3px;
+}
+
+.totals-tile-top strong {
+  color: var(--accent-sun);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+[data-theme="light"] .totals-tile-top strong {
+  color: #065F46;
+}
+
+.totals-tile-lbl {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  line-height: 1.25;
+}

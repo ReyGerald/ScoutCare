@@ -256,7 +256,94 @@ const ProfileVM = {
         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button class="btn btn-outline" onclick="ProfileVM.openEmergencyContactModal()">🛡️ Emergency Contacts (PIN)</button>
           <button class="btn btn-outline" onclick="ProfileVM.openPasswordModal()">🔐 Change PIN</button>
+          <button class="btn btn-outline" onclick="ProfileVM.openAppTotalsModal()">📊 What's Inside (Totals)</button>
           <button class="btn btn-outline-danger" onclick="App.logoutAccount()">🚪 Log Out / Switch</button>
+        </div>
+      </div>
+
+      ${this.renderAppTotalsSummaryCard(user)}
+    `;
+  },
+
+  getLiveAppTotals() {
+    const state = window.scoutState ? window.scoutState.getState() : {};
+    const destCount = window.VisayasDirectory ? window.VisayasDirectory.getAllDestinations().length : 0;
+    const venueCount = window.VisayasDirectory ? window.VisayasDirectory.getAllCandidateVenues().length : 0;
+    const lessonsCount = window.FirstAidVM ? (window.FirstAidVM.lessons || []).length : 0;
+    const lessonQCount = window.FirstAidVM ? Object.values(window.FirstAidVM.quizzes || {}).reduce((s, a) => s + a.length, 0) : 0;
+    const topics = window.QUIZ_TOPICS || [];
+    const bank = window.QUIZ_BANK || {};
+    const bankQCount = topics.reduce((s, t) => s + ((bank[t.id] || []).length), 0);
+    const totalAccounts = window.AuthService ? window.AuthService.getAccounts().length : (state.users || []).length;
+
+    return [
+      { icon: '🗺️', label: 'Visayas Sites + Venues', count: destCount + venueCount, detail: `${destCount} destinations + ${venueCount} jamboree candidates`, view: 'expedition' },
+      { icon: '🩹', label: 'First-Aid Kit Items', count: (state.kitItems || []).length, detail: 'Wound care, meds & PH tropical supplies', view: 'kit' },
+      { icon: '🏕️', label: 'Patrol Quartermaster Gear', count: (state.patrolGear || []).length, detail: 'Camping, Navigation & Food inventory', view: 'kit' },
+      { icon: '✅', label: 'Camping Prep To-Dos', count: (state.todos || []).length, detail: 'First Aid, Gear, Food/Water & Training', view: 'todo' },
+      { icon: '📖', label: 'First-Aid Lessons', count: lessonsCount, detail: 'DRABC & PH tropical protocols (offline)', view: 'firstaid' },
+      { icon: '✍️', label: 'Quiz Questions', count: bankQCount + lessonQCount, detail: `${topics.length} randomized topics + lesson checks`, view: 'firstaid-quiz' },
+      { icon: '🧭', label: 'Ten Essentials Cards', count: window.EssentialsVM ? (window.EssentialsVM.items || []).length : 0, detail: 'PH mountain & typhoon survival tips', view: 'essentials' },
+      { icon: '▶️', label: 'YouTube Video Guides', count: window.LearningVM ? (window.LearningVM.resources || []).length : 0, detail: 'First aid, CPR & BSP search resources', view: 'videos' },
+      { icon: '💊', label: 'Prescriptions & Logs', count: (state.medicines || []).length + (state.doseLogs || []).length, detail: `${(state.medicines || []).length} active meds • ${(state.doseLogs || []).length} dose logs`, view: 'medicines' },
+      { icon: '🥾', label: 'Trails & Active Checks', count: (state.completedTrails || []).length + (state.activeHike ? 1 : 0), detail: 'GPX routes, GPS waypoints & return timer', view: 'trails' },
+      { icon: '📝', label: 'Incident & Safety Logs', count: (state.incidentReports || []).length + (state.emergencyEvents || []).length, detail: 'Reports, Lost Scout logs & Parent SMS', view: 'incidents' },
+      { icon: '👥', label: 'Accounts on This Device', count: totalAccounts, detail: 'SHA-256 salted per-user vaults', view: 'profile' }
+    ];
+  },
+
+  renderAppTotalsSummaryCard() {
+    const items = this.getLiveAppTotals();
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    return `
+      <div class="glass-card">
+        <div class="card-header-flex">
+          <div>
+            <h3>📊 What's Inside ScoutCare PH (Live Totals)</h3>
+            <p class="text-muted" style="font-size:0.78rem;">Tap any card below to open and inspect that module or see what to improve.</p>
+          </div>
+          <button class="btn btn-sm btn-outline" onclick="ProfileVM.openAppTotalsModal()">🔍 Expand List</button>
+        </div>
+        <div class="totals-mini-grid">
+          ${items.map(it => `
+            <div class="totals-mini-tile" role="button" tabindex="0" onclick="App.navigateTo('${esc(it.view)}')">
+              <div class="totals-tile-top">
+                <span>${it.icon}</span>
+                <strong>${it.count}</strong>
+              </div>
+              <div class="totals-tile-lbl">${esc(it.label)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  openAppTotalsModal() {
+    const items = this.getLiveAppTotals();
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="app-totals-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>📊 Complete ScoutCare PH Inventory</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('app-totals-modal')?.remove()">✕</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${items.map(it => `
+              <div class="history-card-row" role="button" tabindex="0" style="display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;"
+                onclick="document.getElementById('app-totals-modal')?.remove();App.navigateTo('${esc(it.view)}')">
+                <div>
+                  <strong>${it.icon} ${esc(it.label)}</strong><br>
+                  <small class="text-muted">${esc(it.detail)}</small>
+                </div>
+                <span class="badge-tag">${it.count} →</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" onclick="document.getElementById('app-totals-modal')?.remove()">Close</button>
+          </div>
         </div>
       </div>
     `;
@@ -404,6 +491,7 @@ const ProfileVM = {
           </label>
           <button class="btn btn-outline-danger" onclick="App.confirmResetData()">🔄 Reset Sample Data</button>
           <button class="btn btn-outline" onclick="window.TestSuite.showTestModal()">🧪 Run Automated Tests</button>
+          <button class="btn btn-outline" onclick="ProfileVM.openAppTotalsModal()">📊 View App Totals</button>
         </div>
       </div>
 
