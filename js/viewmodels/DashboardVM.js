@@ -26,6 +26,10 @@ const DashboardVM = {
 
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
 
+    const activeHike = state.activeHike;
+    const trailsCount = (state.completedTrails || []).length;
+    const isDemo = Boolean(user.isDemo || (window.AuthService && window.AuthService.isDemoSession()));
+
     container.innerHTML = `
       <div class="screen-header">
         <div class="screen-title-group">
@@ -33,17 +37,33 @@ const DashboardVM = {
           <h1 class="screen-title">${window.I18n ? window.I18n.t('home_dashboard') : 'Camping Prep Dashboard'}</h1>
           <p class="screen-subtitle">Mabuhay, <strong>${esc(user.name)}</strong> • ${esc(user.rank)} (${esc(user.role.toUpperCase())})</p>
         </div>
-        <button class="btn btn-sm btn-outline" onclick="App.openRoleModal()">Switch Role</button>
-      </div>
-
-      <!-- Troop Roster & Local Save Notice -->
-      <div class="glass-card demo-mode-notice" role="note">
-        <span>⚜️</span>
-        <div>
-          <strong>Troop 101-BSP • Tagbilaran & Jagna, Bohol</strong>
-          <small>Active Profiles: Rey Gerald Timaan (Scout), Mary Grace Timaan (Guardian), Rochel Agad (Leader) • Edits save locally on this browser.</small>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${isDemo ? `<button class="btn btn-sm btn-outline" onclick="App.openRoleModal()">Switch Role</button>` : ''}
+          <button class="btn btn-sm btn-outline" onclick="App.logoutAccount()">🚪 Log Out</button>
         </div>
       </div>
+
+      <!-- Account Isolation / Demo Session Notice -->
+      <div class="glass-card demo-mode-notice" role="note">
+        <span>${isDemo ? '⚜️' : '🔒'}</span>
+        <div>
+          <strong>${isDemo ? `Sample Troop 101 Demo • ${esc(user.troop)}` : `Private Offline Vault • ${esc(user.name)}`}</strong>
+          <small>${isDemo
+            ? 'Demo session active. Register your own Scout/Guardian/Leader account for completely isolated medicines & trail logs.'
+            : 'Offline-first storage active. Your medicines, dose logs & trails stay private on this device.'}</small>
+        </div>
+      </div>
+
+      ${activeHike ? `
+        <div class="glass-card trail-active-dash-banner" onclick="App.navigateTo('trails')" role="button" tabindex="0">
+          <div>
+            <span class="badge-tag campout-spotlight-badge">🥾 ACTIVE HIKE IN PROGRESS</span>
+            <h3 style="margin:4px 0 2px 0;">${esc(activeHike.trailName)}</h3>
+            <small class="text-muted">Current Status: <strong>${esc((activeHike.statusLogs?.slice(-1)[0]?.status) || 'Started Trailhead')}</strong> • Expected Back: ${esc(activeHike.expectedReturnStr || 'Not set')}</small>
+          </div>
+          <span class="btn btn-sm btn-primary">Open Trail Logbook →</span>
+        </div>
+      ` : ''}
 
       <!-- Responsive Top Row: Upcoming Campout + Visayas Expedition Map -->
       <div class="dashboard-desktop-grid">
@@ -153,6 +173,12 @@ const DashboardVM = {
 
       <!-- Quick Access Modules Grid -->
       <div class="dashboard-metrics-grid">
+        <div class="glass-card metric-card" onclick="App.navigateTo('trails')">
+          <div class="metric-icon">🥾</div>
+          <div class="metric-title">Trail Logbook</div>
+          <small class="text-muted">${activeHike ? '1 Hike Active' : `${trailsCount} completed`}</small>
+        </div>
+
         <div class="glass-card metric-card" onclick="App.navigateTo('essentials')">
           <div class="metric-icon">🧭</div>
           <div class="metric-title">10 Essentials</div>
@@ -184,35 +210,61 @@ const DashboardVM = {
   },
 
   renderGuardianOversightCard(user, adherence, kitStats) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const users = window.scoutState.getState().users || [];
+    const linked = users.filter(u =>
+      u.role === 'scout' &&
+      ((u.guardianId && u.guardianId === user.id) || (user.guardianCode && u.guardianCode === user.guardianCode))
+    );
+    const scoutLabel = linked.length > 0
+      ? linked.map(s => `${s.name} (${s.troop})`).join(', ')
+      : 'Link a Scout using your Guardian Code (' + (user.guardianCode || 'BSP-1014') + ')';
+
     return `
       <div class="glass-card">
         <h3>🛡️ Parent / Guardian Supervision</h3>
-        <p><strong>Supervised Scout:</strong> Rey Gerald Timaan (Troop 101-BSP, Tagbilaran City Council)</p>
+        <p><strong>Supervised Scout(s):</strong> ${esc(scoutLabel)}</p>
         <p><strong>Medicine Adherence:</strong> ${adherence.adherenceRate}% (${adherence.taken} taken) • <strong>Kit:</strong> ${kitStats.readinessScore}%</p>
         <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-sm btn-primary" onclick="App.navigateTo('medicines')">Review Prescriptions 💊</button>
           <button class="btn btn-sm btn-outline" onclick="App.navigateTo('kit')">Check Medical Supplies</button>
+          <button class="btn btn-sm btn-outline" onclick="App.navigateTo('trails')">🥾 Trail Logbook</button>
         </div>
       </div>
     `;
   },
 
   renderLeaderOversightCard(state, kitStats) {
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const unlocked = !window.AuthService || window.AuthService.isPinUnlocked('leader') || (state.settings?.pinLockEnabled === false);
+    if (!unlocked) {
+      return `
+        <div class="glass-card">
+          <h3>🧭 Scoutmaster Troop Management</h3>
+          <p class="text-muted">Leader PIN required before viewing Troop member emergency rosters and allergy summaries.</p>
+          <button class="btn btn-primary" onclick="AuthService.requirePin('leader', 'View Troop Management', () => DashboardVM.render())">
+            🔓 Unlock with Leader PIN
+          </button>
+        </div>
+      `;
+    }
+    const scouts = (state.users || []).filter(u => u.role === 'scout');
     return `
       <div class="glass-card">
         <h3>🧭 Scoutmaster Troop Safety Roster</h3>
         <p class="text-muted"><small>🔒 Health Privacy Firewall Active: Individual prescriptions are hidden from leaders; only critical allergies and emergency contacts appear.</small></p>
         <div class="roster-cards-mobile" style="margin-top:8px;">
-          <div class="history-card-row">
-            <strong>Rey Gerald Timaan</strong> — Kalayaan Patrol (Tagbilaran City Council)<br>
-            <small>Allergies: <span class="text-warning">Sulfa drugs, Shellfish</span> • Contact: 09957749782 (Guardian: 09655433)</small>
-          </div>
-          <div class="history-card-row">
-            <strong>Marco Bautista</strong> — Kalayaan Patrol<br>
-            <small>Allergies: <span class="text-danger">Peanuts (EpiPen)</span> • Contact: 09189876543</small>
-          </div>
+          ${scouts.map(s => `
+            <div class="history-card-row">
+              <strong>${esc(s.name)}</strong> — ${esc(s.patrol || 'Patrol')} (${esc(s.troop)})<br>
+              <small>Allergies: <span class="text-warning">${esc(s.allergies || 'None reported')}</span> • Contact: ${esc(s.phone || 'N/A')} (Guardian: ${esc(s.guardianPhone || 'N/A')})</small>
+            </div>
+          `).join('')}
         </div>
-        <button class="btn btn-sm btn-primary" style="margin-top:8px;" onclick="App.navigateTo('incidents')">➕ Log Camp Incident</button>
+        <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" onclick="App.navigateTo('incidents')">📝 View & Approve Incident Reports</button>
+          <button class="btn btn-sm btn-outline" onclick="App.navigateTo('kit')">🎒 Troop Quartermaster Stock</button>
+        </div>
       </div>
     `;
   },

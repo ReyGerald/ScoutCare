@@ -174,12 +174,15 @@ const ProfileVM = {
 
   renderProfileTab(user) {
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const isDemo = Boolean(user.isDemo || (window.AuthService && window.AuthService.isDemoSession()));
     return `
       <div class="glass-card demo-mode-notice" role="note">
-        <span>⚜️</span>
+        <span>${isDemo ? '⚜️' : '🔒'}</span>
         <div>
-          <strong>Troop 101-BSP Active Roster (Local Storage)</strong>
-          <small>Loaded Profiles: Rey Gerald Timaan (Scout), Mary Grace Timaan (Guardian), Rochel Agad (Leader) • Custom edits save locally in this browser.</small>
+          <strong>${isDemo ? 'Sample Troop 101 Demo Session' : `Private Account Vault (${esc(user.name)})`}</strong>
+          <small>${isDemo
+            ? 'Demo Troop 101 Roster active. Register your own account to keep strictly separated private medicines & trails.'
+            : 'Per-user data isolation active: your medicines, dose history, checklists & trails never mix with other users on this phone.'}</small>
         </div>
       </div>
 
@@ -188,10 +191,10 @@ const ProfileVM = {
         <div class="profile-hero-info">
           <h2>${esc(user.name)}</h2>
           <div class="profile-badges-row">
-            <span class="role-badge-tag">${esc(user.role.toUpperCase())}</span>
+            <span class="role-badge-tag">${esc((user.role || 'scout').toUpperCase())}</span>
             <span class="badge-tag">${esc(user.rank || 'Scout')}</span>
           </div>
-          <p class="text-muted">@${esc(user.username || 'timaanrg_bsp')} • ${esc(user.troop)}</p>
+          <p class="text-muted">@${esc(user.username || 'scout')} • ${esc(user.troop)}${user.council ? ` (${esc(user.council)})` : ''}</p>
         </div>
       </div>
 
@@ -208,7 +211,7 @@ const ProfileVM = {
           </div>
           <div class="detail-row">
             <span class="detail-label">Username</span>
-            <span class="detail-val">@${esc(user.username || 'timaanrg_bsp')}</span>
+            <span class="detail-val">@${esc(user.username || 'scout')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Email</span>
@@ -216,11 +219,11 @@ const ProfileVM = {
           </div>
           <div class="detail-row">
             <span class="detail-label">Phone (PH)</span>
-            <span class="detail-val">${esc(user.phone || '09957749782')}</span>
+            <span class="detail-val">${esc(user.phone || 'Not set')}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Troop / Council</span>
-            <span class="detail-val">${esc(user.troop)}</span>
+            <span class="detail-val">${esc(user.troop)}${user.council ? ` • ${esc(user.council)}` : ''}</span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Patrol</span>
@@ -240,13 +243,20 @@ const ProfileVM = {
           </div>
           <div class="detail-row">
             <span class="detail-label">Emergency Contact</span>
-            <span class="detail-val">${esc(user.guardianName || 'Guardian')} (${esc(user.guardianPhone || user.phone)})</span>
+            <span class="detail-val">${esc(user.guardianName || 'Guardian')} (${esc(user.guardianPhone || user.phone || 'Not set')})</span>
           </div>
+          ${user.guardianCode ? `
+            <div class="detail-row">
+              <span class="detail-label">Guardian Link Code</span>
+              <span class="detail-val"><code>${esc(user.guardianCode)}</code></span>
+            </div>
+          ` : ''}
         </div>
 
         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button class="btn btn-outline" onclick="App.openRoleModal()">👥 Switch Role (Scout / Guardian / Leader)</button>
-          <button class="btn btn-outline" onclick="ProfileVM.openPasswordModal()">🔐 Change PIN / Password</button>
+          <button class="btn btn-outline" onclick="ProfileVM.openEmergencyContactModal()">🛡️ Emergency Contacts (PIN)</button>
+          <button class="btn btn-outline" onclick="ProfileVM.openPasswordModal()">🔐 Change PIN</button>
+          <button class="btn btn-outline-danger" onclick="App.logoutAccount()">🚪 Log Out / Switch</button>
         </div>
       </div>
     `;
@@ -358,14 +368,27 @@ const ProfileVM = {
         <div class="preference-row">
           <div>
             <strong>PIN Lock Protection</strong>
-            <p class="text-muted">Require Guardian PIN before editing prescriptions.</p>
+            <p class="text-muted">Require Guardian/Leader PIN before editing medicines, emergency contacts, or troop records.</p>
           </div>
           <input type="checkbox" class="toggle-check" ${settings.pinLockEnabled ? 'checked' : ''} onchange="ProfileVM.updateSetting('pinLockEnabled', this.checked)">
         </div>
+        <div class="preference-row">
+          <div>
+            <strong>Session Auto-Lock Timeout</strong>
+            <p class="text-muted">Automatically log out after inactivity on shared phones.</p>
+          </div>
+          <select class="input-field compact-select" onchange="ProfileVM.updateSetting('sessionTimeoutMins', Number(this.value))">
+            <option value="0" ${!settings.sessionTimeoutMins ? 'selected' : ''}>Never</option>
+            <option value="15" ${settings.sessionTimeoutMins === 15 ? 'selected' : ''}>15 Minutes</option>
+            <option value="30" ${settings.sessionTimeoutMins === 30 ? 'selected' : ''}>30 Minutes</option>
+            <option value="60" ${settings.sessionTimeoutMins === 60 ? 'selected' : ''}>60 Minutes</option>
+          </select>
+        </div>
 
         <div class="backup-actions-grid" style="margin-top:0.8rem;">
-          <button class="btn btn-outline" onclick="App.openRoleModal()">🚪 ${window.I18n ? window.I18n.t('logout') : 'Switch / Log Out'}</button>
-          <button class="btn btn-outline-danger" onclick="ProfileVM.confirmDeleteAccount()">🗑️ Delete Local Account Data</button>
+          <button class="btn btn-outline" onclick="if(window.AuthService){AuthService.lockPins();App.showToast('PIN sessions re-locked.','info');}">🔒 Lock Verified PINs Now</button>
+          <button class="btn btn-outline" onclick="App.logoutAccount()">🚪 ${window.I18n ? window.I18n.t('logout') : 'Log Out / Switch'}</button>
+          <button class="btn btn-outline-danger" onclick="ProfileVM.confirmDeleteAccount()">🗑️ Delete This Account</button>
         </div>
       </div>
 
@@ -553,6 +576,64 @@ const ProfileVM = {
     if (window.App) window.App.showToast('Profile updated!', 'success');
   },
 
+  openEmergencyContactModal() {
+    const renderForm = () => {
+      const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+      const user = window.scoutState.getState().currentUser;
+      document.getElementById('modal-container').innerHTML = `
+        <div class="modal-overlay" id="ec-modal">
+          <div class="modal-card glass-modal">
+            <div class="modal-header">
+              <h3>🛡️ Edit Emergency Contacts</h3>
+              <button class="modal-close" aria-label="Close" onclick="ProfileVM.closeModal('ec-modal')">✕</button>
+            </div>
+            <form onsubmit="ProfileVM.handleEmergencyContactSave(event)">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label" for="ec-gname">Guardian / Contact Name *</label>
+                  <input type="text" id="ec-gname" class="input-field" required value="${esc(user.guardianName || '')}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ec-gphone">Guardian Phone (SOS SMS) *</label>
+                  <input type="tel" id="ec-gphone" class="input-field" required value="${esc(user.guardianPhone || user.phone || '')}">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="ec-medoff">Camp Medical Officer</label>
+                <input type="text" id="ec-medoff" class="input-field" value="${esc(user.medOfficerName || '')}">
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="ProfileVM.closeModal('ec-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Contacts</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    };
+    if (window.AuthService && !window.AuthService.isPinUnlocked('guardian') && (window.scoutState.getState().settings?.pinLockEnabled !== false)) {
+      window.AuthService.requirePin('guardian', 'Change Emergency Contacts', renderForm);
+      return;
+    }
+    renderForm();
+  },
+
+  handleEmergencyContactSave(event) {
+    event.preventDefault();
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const gName = clean(document.getElementById('ec-gname').value, 80);
+    const gPhone = clean(document.getElementById('ec-gphone').value, 30);
+    const medOff = clean(document.getElementById('ec-medoff').value, 100);
+    window.scoutState.updateProfile({
+      guardianName: gName,
+      guardianPhone: gPhone,
+      emergencyContactPhone: gPhone,
+      medOfficerName: medOff
+    });
+    this.closeModal('ec-modal');
+    if (window.App) window.App.showToast('Emergency contacts updated securely!', 'success');
+  },
+
   openPasswordModal() {
     const modalHtml = `
       <div class="modal-overlay" id="pw-modal">
@@ -563,8 +644,8 @@ const ProfileVM = {
           </div>
           <form onsubmit="ProfileVM.handlePinSave(event)">
             <div class="form-group">
-              <label class="form-label">New 4-Digit Security PIN *</label>
-              <input type="password" id="new-pin" class="input-field" required minlength="4" maxlength="8" placeholder="Enter new PIN">
+              <label class="form-label" for="new-pin">New 4–6 Digit Security PIN *</label>
+              <input type="password" inputmode="numeric" id="new-pin" class="input-field" required minlength="4" maxlength="6" pattern="\\d{4,6}" placeholder="Enter 4–6 digits">
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" onclick="ProfileVM.closeModal('pw-modal')">Cancel</button>
@@ -577,21 +658,31 @@ const ProfileVM = {
     document.getElementById('modal-container').innerHTML = modalHtml;
   },
 
-  handlePinSave(event) {
+  async handlePinSave(event) {
     event.preventDefault();
     const pin = document.getElementById('new-pin').value.trim();
-    window.scoutState.updateProfile({ guardianPin: pin });
-    this.closeModal('pw-modal');
-    if (window.App) window.App.showToast('Security PIN updated!', 'success');
+    try {
+      if (window.AuthService && window.AuthService.isAuthenticated()) {
+        await window.AuthService.updateCurrentPin(pin);
+      }
+      this.closeModal('pw-modal');
+      if (window.App) window.App.showToast('Security PIN updated (SHA-256 hashed)!', 'success');
+    } catch (err) {
+      if (window.App) window.App.showToast(err.message || 'PIN must be 4–6 digits.', 'warning');
+    }
   },
 
   confirmDeleteAccount() {
-    if (confirm('WARNING: This will erase all your local ScoutCare data and reset to defaults. Continue?')) {
-      if (window.StorageService) window.StorageService.clear();
-      window.scoutState.resetToDefault();
+    if (confirm('Erase ONLY your currently logged-in local account vault? Other accounts on this phone will stay safe.')) {
+      if (window.AuthService && window.AuthService.isAuthenticated()) {
+        window.AuthService.deleteCurrentAccount();
+      } else {
+        if (window.StorageService) window.StorageService.clear();
+        window.scoutState.resetToDefault();
+      }
       if (window.App) {
-        window.App.showToast('Local account data cleared and reset.', 'info');
-        window.App.navigateTo('welcome');
+        window.App.showToast('Account removed cleanly.', 'info');
+        window.App.navigateTo('auth');
       }
     }
   },

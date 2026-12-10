@@ -17,8 +17,8 @@
     <div class="host-branding">
       <span class="scout-fleur-icon" aria-hidden="true">⚜️</span>
       <span class="host-title"><strong>ScoutCare PH</strong></span>
-      <span class="host-badge">Laging Handa • v1.3</span>
-      <span class="demo-host-pill">⚜️ Troop 101-BSP (Bohol)</span>
+      <span class="host-badge">Laging Handa • v1.4.0</span>
+      <span class="demo-host-pill">⚜️ Offline-First • BSP</span>
     </div>
     <div class="host-controls">
       <button class="btn btn-sm btn-outline-light" onclick="I18n.toggleLanguage()" id="host-lang-btn" aria-label="Toggle Language">
@@ -90,6 +90,9 @@
             </button>
             <button class="sidebar-nav-btn" data-snav="expedition" onclick="App.navigateTo('expedition')">
               <span>🗺️</span><span>Visayas Expedition Map</span>
+            </button>
+            <button class="sidebar-nav-btn" data-snav="trails" onclick="App.navigateTo('trails')">
+              <span>🥾</span><span>Trail Logbook</span>
             </button>
             <button class="sidebar-nav-btn" data-snav="firstaid" onclick="App.navigateTo('firstaid')">
               <span>📖</span><span>First-Aid Lessons</span>
@@ -216,8 +219,10 @@
         </section>
 
         <!-- Core Views -->
+        <section class="view-screen" id="auth-view"></section>
         <section class="view-screen active" id="dashboard-view"></section>
         <section class="view-screen" id="expedition-view"></section>
+        <section class="view-screen" id="trail-view"></section>
         <section class="view-screen" id="kit-inventory-view"></section>
         <section class="view-screen" id="first-aid-view"></section>
         <section class="view-screen" id="medicines-view"></section>
@@ -241,6 +246,10 @@
         <button class="bottom-nav-item" data-nav="expedition" onclick="App.navigateTo('expedition')">
           <span class="nav-icon" aria-hidden="true">🗺️</span>
           <span class="nav-label" id="nav-lbl-expedition">Map</span>
+        </button>
+        <button class="bottom-nav-item" data-nav="trails" onclick="App.navigateTo('trails')">
+          <span class="nav-icon" aria-hidden="true">🥾</span>
+          <span class="nav-label" id="nav-lbl-trails">Trails</span>
         </button>
         <button class="bottom-nav-item" data-nav="firstaid" onclick="App.navigateTo('firstaid')">
           <span class="nav-icon" aria-hidden="true">📖</span>
@@ -278,16 +287,21 @@
   <div id="modal-container"></div>
   <div id="toast-container" class="toast-stack" aria-live="polite"></div>
 
-  <!-- MVVM Architecture Scripts (Core first, non-blocking Leaflet after) -->
+  <!-- MVVM & Offline Services Architecture Scripts -->
   <script src="js/sanitizer.js"></script>
   <script src="js/qr.js"></script>
+  <script src="js/services/CryptoService.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/services/AuthService.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/state.js"></script>
   <script src="js/data/visayasDirectory.js"></script>
   <script src="js/data/quizBank.js"></script>
+  <script src="js/services/TrailService.js"></script>
+  <script src="js/viewmodels/AuthVM.js"></script>
   <script src="js/viewmodels/DashboardVM.js"></script>
   <script src="js/viewmodels/ExpeditionMapVM.js"></script>
+  <script src="js/viewmodels/TrailVM.js"></script>
   <script src="js/viewmodels/KitVM.js"></script>
   <script src="js/viewmodels/FirstAidVM.js"></script>
   <script src="js/viewmodels/MedicineVM.js"></script>

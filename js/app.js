@@ -82,8 +82,10 @@ const App = {
     setInterval(() => this.updateClock(), 30000);
 
     // Initialize all ViewModels
+    if (window.AuthVM) window.AuthVM.init();
     window.DashboardVM.init();
     if (window.ExpeditionMapVM) window.ExpeditionMapVM.init();
+    if (window.TrailVM) window.TrailVM.init();
     window.KitVM.init();
     window.FirstAidVM.init();
     window.MedicineVM.init();
@@ -98,8 +100,12 @@ const App = {
     this.updateStaticLabels();
 
     const defaultStart = window.scoutState.getState().settings?.defaultDashboard || 'dashboard';
-    const hash = window.location.hash.replace('#', '') || defaultStart;
-    this.navigateTo(hash);
+    const hash = window.location.hash.replace('#', '');
+    const isAuthed = !window.AuthService || window.AuthService.isAuthenticated();
+    const initialRoute = (!isAuthed && !['emergency', 'sos', 'firstaid', 'firstaid-quiz'].includes(hash))
+      ? 'auth'
+      : (hash || defaultStart);
+    this.navigateTo(initialRoute);
 
     this.initServiceWorker();
   },
@@ -123,8 +129,8 @@ const App = {
             document.getElementById('modal-container').innerHTML = '';
             return;
           }
-          if (this.currentView && this.currentView !== 'dashboard') {
-            this.navigateTo('dashboard');
+          if (this.currentView && !['dashboard', 'auth'].includes(this.currentView)) {
+            this.navigateTo(window.AuthService && !window.AuthService.isAuthenticated() ? 'auth' : 'dashboard');
             return;
           }
           const now = Date.now();
@@ -293,6 +299,9 @@ const App = {
       if (el) el.innerText = window.I18n.t(key);
     });
 
+    const trailsLbl = document.getElementById('nav-lbl-trails');
+    if (trailsLbl) trailsLbl.innerText = window.I18n.t('nav_trails');
+
     const expLbl = document.getElementById('nav-lbl-expedition');
     if (expLbl) expLbl.innerText = window.I18n.t('nav_map');
 
@@ -351,20 +360,42 @@ const App = {
   },
 
   navigateTo(viewId, updateHash = true) {
+    if (window.AuthService) {
+      if (window.AuthService.isAuthenticated() && window.AuthService.checkSessionTimeout()) {
+        this.showToast('Session timed out. Please sign in again.', 'info');
+      }
+      const isAuthed = window.AuthService.isAuthenticated();
+      const unauthAllowed = ['auth', 'login', 'register', 'emergency', 'sos', 'firstaid', 'firstaid-quiz'];
+      if (!isAuthed && !unauthAllowed.includes(viewId)) {
+        viewId = 'auth';
+      } else if (isAuthed) {
+        window.AuthService.touchActivity();
+      }
+      if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.toggle('auth-locked', !isAuthed || viewId === 'auth');
+      }
+    }
+
     this.currentView = viewId;
     if (updateHash) window.location.hash = viewId;
 
     document.querySelectorAll('.view-screen').forEach(v => v.classList.remove('active'));
 
     const routeMap = {
-      'welcome': 'welcome-view',
-      'onboarding': 'welcome-view',
-      'roles': 'roles-view',
+      'auth': 'auth-view',
+      'login': 'auth-view',
+      'register': 'auth-view',
+      'welcome': 'auth-view',
+      'onboarding': 'auth-view',
+      'roles': 'auth-view',
       'dashboard': 'dashboard-view',
       'leader-dashboard': 'dashboard-view',
       'expedition': 'expedition-view',
       'map': 'expedition-view',
       'visayas': 'expedition-view',
+      'trails': 'trail-view',
+      'trail': 'trail-view',
+      'hike': 'trail-view',
       'kit': 'kit-inventory-view',
       'kit-alerts': 'kit-inventory-view',
       'firstaid': 'first-aid-view',
@@ -394,8 +425,10 @@ const App = {
     const viewport = document.getElementById('phone-scroll-content');
     if (viewport) viewport.scrollTop = 0;
 
+    if (['auth', 'login', 'register', 'welcome', 'roles'].includes(viewId) && window.AuthVM) window.AuthVM.render();
     if (viewId === 'dashboard' || viewId === 'leader-dashboard') window.DashboardVM.render();
     if (['expedition', 'map', 'visayas'].includes(viewId)) window.ExpeditionMapVM.render();
+    if (['trails', 'trail', 'hike'].includes(viewId) && window.TrailVM) window.TrailVM.render();
     if (viewId === 'kit' || viewId === 'kit-alerts') window.KitVM.render();
     if (viewId === 'firstaid' || viewId === 'firstaid-quiz') window.FirstAidVM.render();
     if (viewId.startsWith('medicine')) window.MedicineVM.render();
@@ -413,6 +446,7 @@ const App = {
     let activeNav = 'home';
     if (['dashboard', 'leader-dashboard', 'todo', 'essentials', 'camping', 'videos', 'incidents', 'welcome', 'roles'].includes(viewId)) activeNav = 'home';
     else if (['expedition', 'map', 'visayas'].includes(viewId)) activeNav = 'expedition';
+    else if (['trails', 'trail', 'hike'].includes(viewId)) activeNav = 'trails';
     else if (viewId.startsWith('firstaid')) activeNav = 'firstaid';
     else if (viewId.startsWith('kit')) activeNav = 'kit';
     else if (viewId.startsWith('medicine')) activeNav = 'medicines';
@@ -426,6 +460,7 @@ const App = {
     let sideNav = viewId;
     if (viewId === 'leader-dashboard' || viewId === 'welcome' || viewId === 'roles') sideNav = 'dashboard';
     if (viewId === 'map' || viewId === 'visayas') sideNav = 'expedition';
+    if (viewId === 'trail' || viewId === 'hike') sideNav = 'trails';
     if (viewId === 'kit-alerts') sideNav = 'kit';
     if (viewId === 'firstaid-quiz') sideNav = 'firstaid';
     if (viewId.startsWith('medicine')) sideNav = 'medicines';
@@ -507,11 +542,22 @@ const App = {
   },
 
   switchUserAccount(userId) {
-    window.scoutState.setCurrentUser(userId);
+    if (window.AuthService) {
+      window.AuthService.loginDemo(userId);
+    } else {
+      window.scoutState.setCurrentUser(userId);
+    }
     const user = window.scoutState.getState().currentUser;
     this.showToast(`Switched to ${user.name} (${user.role.toUpperCase()})`, 'success');
     this.closeModal('role-modal');
     this.navigateTo('dashboard');
+  },
+
+  logoutAccount() {
+    if (window.TrailService) window.TrailService.stopGpsTracking();
+    if (window.AuthService) window.AuthService.logout();
+    this.showToast('Signed out safely. Offline vault preserved.', 'info');
+    this.navigateTo('auth');
   },
 
   closeModal(modalId) {

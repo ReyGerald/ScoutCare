@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scoutcare-ph-v8';
+const CACHE_NAME = 'scoutcare-ph-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,15 +6,20 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './js/sanitizer.js',
   './js/qr.js',
+  './js/services/CryptoService.js',
   './js/storage.js',
+  './js/services/AuthService.js',
+  './js/services/TrailService.js',
   './js/i18n.js',
   './js/state.js',
   './js/data/visayasDirectory.js',
   './js/data/quizBank.js',
   './js/app.js',
   './js/tests.js',
+  './js/viewmodels/AuthVM.js',
   './js/viewmodels/DashboardVM.js',
   './js/viewmodels/ExpeditionMapVM.js',
+  './js/viewmodels/TrailVM.js',
   './js/viewmodels/KitVM.js',
   './js/viewmodels/FirstAidVM.js',
   './js/viewmodels/MedicineVM.js',

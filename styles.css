@@ -1528,9 +1528,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* 6-item Mobile Bottom Nav Fit (320px -> 767px incl. Infinix GT 20 Pro) */
-.bottom-nav-item { min-width: 48px; padding: 0.35rem 0.25rem; min-height: 48px; }
-.bottom-nav-item .nav-label { font-size: 0.68rem; }
+/* 7-item Mobile Bottom Nav Fit (320px -> 767px incl. Infinix GT 20 Pro) */
+.bottom-nav-item { flex: 1 1 0; min-width: 0; padding: 0.35rem 2px; min-height: 48px; }
+.bottom-nav-item .nav-icon { font-size: 1.2rem; }
+.bottom-nav-item .nav-label { font-size: 0.62rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* Default: Full Responsive Native App Below 1024px (Mobile & Tablet) */
 @media (max-width: 1023px) {
@@ -1696,7 +1697,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
 
   .device-frame.fullscreen-mode .dashboard-metrics-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
 
   /* Map + Destination Details Side-by-Side on Desktop */
@@ -1942,8 +1943,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   color: var(--text-muted);
 }
 
-/* Dedicated Printable ICE Card PDF Export */
+/* Dedicated Printable ICE Card & Report PDF Export */
 @media print {
+  .app-host-header,
+  .desktop-sidebar,
+  .phone-app-header,
+  .bottom-nav-bar,
+  .floating-banner-card,
+  .toast-stack {
+    display: none !important;
+  }
+
   body.printing-ice-card .app-host-header,
   body.printing-ice-card .desktop-sidebar,
   body.printing-ice-card .phone-app-header,
@@ -1979,4 +1989,253 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     color: #000000 !important;
     border: 1px solid #CBD5E1 !important;
   }
+}
+
+/* ==========================================================================
+   v1.4.0: MATERIAL DESIGN 3 AUTH PORTAL & OFFLINE TRAIL LOGBOOK STYLES
+   ========================================================================== */
+body.auth-locked .bottom-nav-bar,
+body.auth-locked .desktop-sidebar {
+  display: none !important;
+}
+
+.auth-portal-shell {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-bottom: 1.5rem;
+}
+
+.auth-hero-card {
+  text-align: center;
+  padding: 1.35rem 1rem;
+  border-radius: 22px;
+}
+
+.auth-hero-emblem {
+  font-size: 2.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.auth-title {
+  font-size: 1.45rem;
+  margin-bottom: 0.25rem;
+}
+
+.auth-mode-pills {
+  justify-content: center;
+  margin-bottom: 0.9rem;
+}
+
+.auth-form-card, .auth-demo-card, .auth-offline-emergency-bar {
+  border-radius: 20px;
+  padding: 1.1rem;
+}
+
+.auth-role-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.auth-role-opt {
+  background: var(--glass-bg);
+  border: 1.5px solid var(--glass-border);
+  border-radius: 14px;
+  padding: 0.65rem 0.35rem;
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.auth-role-opt.selected {
+  border-color: var(--accent-gold);
+  background: rgba(245, 158, 11, 0.18);
+  transform: translateY(-1px);
+}
+
+.auth-quick-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.auth-account-chip {
+  background: var(--glass-bg-hover);
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  color: var(--text-primary);
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.demo-role-mini-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 0.55rem;
+}
+
+/* Trail Logbook Material 3 Cards & Status Pipeline */
+.trail-active-dash-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  border-left: 4px solid var(--accent-gold);
+  cursor: pointer;
+}
+
+.trail-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+
+.trail-stat-box {
+  text-align: center;
+  padding: 0.75rem 0.5rem;
+  margin-bottom: 0;
+  border-radius: 18px;
+}
+
+.trail-stat-val {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--accent-sun);
+}
+
+[data-theme="light"] .trail-stat-val {
+  color: #065F46;
+}
+
+.trail-stat-lbl {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.trail-timer-card {
+  border-left: 4px solid var(--brand-emerald, #10B981);
+}
+
+.trail-overdue-card {
+  border: 2px solid #EF4444;
+  background: rgba(153, 27, 27, 0.25);
+  animation: pulse-emergency 2.2s infinite;
+}
+
+.trail-timer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.trail-offline-canvas {
+  margin-top: 0.65rem;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+}
+
+.trail-svg-map {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.trail-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+@media (max-width: 520px) {
+  .trail-status-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.trail-status-btn {
+  background: var(--glass-bg);
+  border: 1.5px solid var(--glass-border);
+  color: var(--text-primary);
+  border-radius: 14px;
+  padding: 0.65rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.trail-status-btn.done {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10B981;
+}
+
+.trail-status-btn.finish-btn {
+  border-color: var(--accent-gold);
+}
+
+.trail-timeline-list, .trail-completed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.trail-timeline-row, .trail-history-card, .trail-wp-chip {
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.82rem;
+}
+
+[data-theme="light"] .trail-timeline-row,
+[data-theme="light"] .trail-history-card,
+[data-theme="light"] .trail-wp-chip {
+  background: rgba(15, 41, 30, 0.04);
+}
+
+.trail-history-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.trail-history-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.45rem;
+}
+
+.trail-waypoints-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.trail-wp-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }

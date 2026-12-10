@@ -20,7 +20,7 @@ jobs:
 
       - name: Validate JavaScript Syntax
         run: |
-          for file in sw.js js/*.js js/data/*.js js/viewmodels/*.js; do
+          for file in sw.js js/*.js js/services/*.js js/data/*.js js/viewmodels/*.js; do
             echo "Checking $file..."
             node --check "$file"
           done

@@ -178,6 +178,25 @@ const TestSuite = {
     const nativeSafe = window.App && typeof window.App.isNativeApp === 'function' && window.App.isNativeApp() === false;
     const qrApkSvg = apkUrl && window.OfflineQR ? window.OfflineQR.toSvg(apkUrl, 120) : '';
     this.assert('Android APK Release Bridge: Download URL & offline phone QR valid', Boolean(apkUrl && nativeSafe && qrApkSvg.includes('<svg')), apkUrl || 'missing');
+
+    if (window.CryptoService) {
+      const digest = window.CryptoService.sha256Sync('abc');
+      const st = window.scoutState.getState();
+      const noPlainPin = !st.currentUser.guardianPin && !st.currentUser.leaderPin;
+      this.assert('Security v1.4: SHA-256 digest matches NIST vector & zero plaintext PINs', digest === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' && noPlainPin, digest.slice(0, 16));
+    }
+
+    if (window.AuthService && window.scoutState) {
+      const isolated = window.scoutState.buildFreshUserVault({ id: 'test-u-1', name: 'Test Scout', username: 'test_u', role: 'scout' });
+      this.assert('Multi-User Isolation: New custom account vault starts with zero leaked meds or trails', isolated.medicines.length === 0 && isolated.completedTrails.length === 0 && isolated.currentUser.id === 'test-u-1', `Meds=${isolated.medicines.length}`);
+    }
+
+    if (window.TrailService) {
+      const dist = window.TrailService.haversineKm(9.6496, 123.8548, 9.7082, 124.1225);
+      const hasFlow = window.TrailService.STATUS_FLOW.length === 6 && window.TrailService.WAYPOINT_TYPES.length === 6;
+      const stats = window.TrailService.getSummaryStats();
+      this.assert('Trail Logbook: 6 status steps, 6 waypoint presets & Haversine calc valid', dist > 20 && dist < 45 && hasFlow && stats.totalHikes >= 0, `Tagbilaran->Bilar=${dist.toFixed(1)} km`);
+    }
   },
 
   showTestModal() {

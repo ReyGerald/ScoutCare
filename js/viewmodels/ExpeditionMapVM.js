@@ -507,17 +507,20 @@ const ExpeditionMapVM = {
           </div>
         </div>
 
-        <!-- One-Tap Action: Set as My Upcoming Campout -->
-        <div class="spotlight-actions-bar mb-3">
+        <!-- One-Tap Action: Set as My Upcoming Campout + Start Hike -->
+        <div class="spotlight-actions-bar mb-3" style="display:flex; gap:8px; flex-wrap:wrap;">
           ${isCurrentCampout ? `
-            <button class="btn btn-campout-active btn-lg w-100" disabled>
+            <button class="btn btn-campout-active btn-lg" style="flex:1 1 200px;" disabled>
               ${window.I18n ? window.I18n.t('exp_active_campout') : '✅ CURRENTLY SET AS UPCOMING CAMPOUT'}
             </button>
           ` : `
-            <button class="btn btn-primary btn-lg w-100" onclick="ExpeditionMapVM.setAsUpcomingCampout('${dest.id}')">
+            <button class="btn btn-primary btn-lg" style="flex:1 1 200px;" onclick="ExpeditionMapVM.setAsUpcomingCampout('${dest.id}')">
               ${window.I18n ? window.I18n.t('exp_set_campout') : '⛺ Set as My Upcoming Campout (Sync to Dashboard)'}
             </button>
           `}
+          <button class="btn btn-outline-light btn-lg" onclick="TrailVM.startWithDestination('${dest.id}')">
+            🥾 Start Hike Here
+          </button>
         </div>
 
         <p class="spotlight-desc">${dest.description}</p>

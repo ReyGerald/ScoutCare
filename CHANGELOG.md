@@ -2,6 +2,13 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.4.0] - Offline-First Multi-Account & Trail Logbook
+### Added
+- **Offline Multi-Account Auth (`CryptoService.js`, `AuthService.js`, `AuthVM.js`):** Full registration and login for Scout, Parent/Guardian, and Scout Leader roles using Web Crypto **SHA-256** salted credential hashes (zero plain-text passwords/PINs stored), plus `"Try Sample Troop 101 Demo"` and offline Emergency SOS bypass.
+- **Complete Per-User Data Isolation (`storage.js`, `state.js`):** Every account receives an isolated local vault (`scoutcare_ph_vault_v4_<id>`) covering profile, medicines, dose history, checklists, emergency contacts, trails, waypoints, notifications, and settings, with optional session auto-lock timeout.
+- **Role PIN Protection Gates (`AuthService.js`, `MedicineVM.js`, `ProfileVM.js`, `DashboardVM.js`, `KitVM.js`, `IncidentsVM.js`):** Guardian PIN required to add/edit/delete medicines, view medication history, and edit emergency contacts; Leader PIN required to view troop management, edit quartermaster stock, and approve incident reports.
+- **Offline Trail Logbook — Where the Trail I Go (`TrailService.js`, `TrailVM.js`):** Start Existing (78 Visayas sites) or Custom trails; one-tap 6-stage status progression (`Started Trailhead` → `Reached Camp` → `Water Refill` → `Summit` → `Turnaround` → `Safely Back`); battery-friendly periodic GPS breadcrumbs plotted on an offline SVG breadcrumb map; custom hazard/water/signal waypoints; overdue return timer with `"I'm Safe"` check-in or pre-filled SOS SMS (`sms:`) generator; and completed hike totals (`km`, `hrs`, CSV & Print).
+
 ## [1.3.0] - Native Android APK Packaging (`ph.scoutcare.app`)
 ### Added
 - **Capacitor 6 Native Android Project (`android/`):** Packaged ScoutCare PH as a 100% offline installable Android 14 (API 34) APK tuned for the **Infinix GT 20 Pro** (`viewport-fit=cover`, safe-area header/bottom-nav padding, and `#0D3B2E` native status bar).

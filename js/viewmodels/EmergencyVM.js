@@ -59,6 +59,11 @@ const EmergencyVM = {
 
     container.innerHTML = `
       <div class="emergency-screen-banner">
+        ${window.AuthService && !window.AuthService.isAuthenticated() ? `
+          <div style="text-align:left; margin-bottom:0.4rem;">
+            <button class="btn btn-sm btn-outline-light" onclick="App.navigateTo('auth')">← Back to Sign In</button>
+          </div>
+        ` : ''}
         <div class="emergency-pulsing-icon">🚨</div>
         <h1 class="emergency-screen-title">${window.I18n ? window.I18n.t('emergency_title') : 'EMERGENCY ASSISTANCE (SOS)'}</h1>
         <p class="emergency-screen-sub">🇵🇭 Philippine Emergency Hotlines & Offline DRABC Protocol. Stay calm.</p>

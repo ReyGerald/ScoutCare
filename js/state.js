@@ -94,7 +94,7 @@ const DEFAULT_STATE = {
     guardianId: 'guardian-1',
     guardianName: 'Mary Grace Timaan',
     guardianPhone: '09655433',
-    guardianPin: '2468',
+    guardianCode: 'BSP-1014',
     emergencyContactPhone: '09655433',
     medOfficerName: 'Dr. Elena Reyes (Camp Medical Officer)',
     allergies: 'Sulfa drugs, Shellfish',
@@ -116,7 +116,7 @@ const DEFAULT_STATE = {
       guardianId: 'guardian-1',
       guardianName: 'Mary Grace Timaan',
       guardianPhone: '09655433',
-      guardianPin: '2468',
+      guardianCode: 'BSP-1014',
       emergencyContactPhone: '09655433',
       medOfficerName: 'Dr. Elena Reyes (Camp Medical Officer)',
       allergies: 'Sulfa drugs, Shellfish',
@@ -137,7 +137,6 @@ const DEFAULT_STATE = {
       allergies: '',
       bloodType: '',
       guardianCode: 'BSP-1014',
-      guardianPin: '2468',
       linkedScouts: ['scout-1'],
       avatar: '🛡️'
     },
@@ -151,7 +150,6 @@ const DEFAULT_STATE = {
       troop: 'Troop 101-BSP, Jagna Bohol Council',
       patrol: 'Troop Committee',
       rank: 'Senior Scoutmaster',
-      leaderPin: '1936', // BSP Chartered 1936
       avatar: '🧭'
     }
   ],
@@ -837,9 +835,53 @@ const DEFAULT_STATE = {
     notifyTraining: true,
     notificationSound: 'chime',
     maskMedicineNamesOnLockScreen: true,
-    pinLockEnabled: false,
+    pinLockEnabled: true,
+    sessionTimeoutMins: 0,
     privacyMode: 'strict'
   },
+  activeHike: null,
+  completedTrails: [
+    {
+      id: 'trail-demo-1',
+      trailName: 'Mt. Naupa Day Hike',
+      barangay: 'Cogon',
+      municipality: 'Naga',
+      province: 'Cebu',
+      date: '2026-11-16',
+      durationHours: 3.5,
+      distanceKm: 4.8,
+      difficulty: 'Moderate',
+      companions: 'Kalayaan Patrol (6 Scouts)',
+      notes: 'Clear ridge view, tested VHF radio check at summit.',
+      waypointCount: 3,
+      breadcrumbCount: 8,
+      statusLogs: [
+        { status: 'Started Trailhead', time: '06:30', date: '2026-11-16', lat: 10.2194, lng: 123.7225 },
+        { status: 'Summit', time: '08:15', date: '2026-11-16', lat: 10.2238, lng: 123.7192 },
+        { status: 'Safely Back', time: '10:00', date: '2026-11-16', lat: 10.2194, lng: 123.7225 }
+      ]
+    },
+    {
+      id: 'trail-demo-2',
+      trailName: 'Rajah Sikatuna Nature Trail',
+      barangay: 'Riverside',
+      municipality: 'Bilar',
+      province: 'Bohol',
+      date: '2026-11-24',
+      durationHours: 4.0,
+      distanceKm: 5.4,
+      difficulty: 'Moderate',
+      companions: 'Troop 101-BSP Bohol',
+      notes: 'Limatik precautions checked; zero injuries.',
+      waypointCount: 4,
+      breadcrumbCount: 10,
+      statusLogs: [
+        { status: 'Started Trailhead', time: '07:00', date: '2026-11-24', lat: 9.7082, lng: 124.1225 },
+        { status: 'Water Refill', time: '08:40', date: '2026-11-24', lat: 9.7110, lng: 124.1258 },
+        { status: 'Safely Back', time: '11:00', date: '2026-11-24', lat: 9.7082, lng: 124.1225 }
+      ]
+    }
+  ],
   patrolGear: [
     // Camping
     { id: 'pg-tent', category: 'Camping', name: 'Dome Tent (4-Person Waterproof Flysheet)', quantity: 4, minStock: 4, unit: 'tents', assignedScout: 'Kalayaan Patrol', returnDate: '2026-12-08', borrowHistory: ['2026-11-14: Checked out to Rey Gerald Timaan (Returned clean)'] },
@@ -862,28 +904,133 @@ const DEFAULT_STATE = {
 
 class StateManager {
   constructor() {
-    this.state = this.loadState();
     this.listeners = [];
+    this.state = this.loadState();
+  }
+
+  _buildUserCopy(account) {
+    return {
+      id: account.id,
+      name: account.name,
+      username: account.username,
+      email: account.email || '',
+      phone: account.phone || '',
+      role: account.role || 'scout',
+      troop: account.troop || 'Troop 101-BSP',
+      council: account.council || 'Bohol Council',
+      patrol: account.patrol || 'Kalayaan Patrol',
+      rank: account.rank || 'Scout',
+      guardianId: account.guardianId || null,
+      guardianName: account.guardianName || '',
+      guardianPhone: account.guardianPhone || account.phone || '',
+      guardianCode: account.guardianCode || '',
+      emergencyContactPhone: account.emergencyContactPhone || account.guardianPhone || account.phone || '',
+      medOfficerName: account.medOfficerName || 'Camp Medical Officer',
+      allergies: account.allergies || '',
+      medicalConditions: account.medicalConditions || '',
+      bloodType: account.bloodType || '',
+      avatar: account.avatar || '⚜️',
+      isDemo: Boolean(account.isDemo)
+    };
+  }
+
+  buildFreshUserVault(account) {
+    const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const userObj = this._buildUserCopy(account);
+    const publicUsers = window.AuthService
+      ? window.AuthService.getPublicAccountsForTroop()
+      : base.users;
+
+    if (account.isDemo) {
+      return {
+        ...base,
+        currentUser: userObj,
+        users: publicUsers
+      };
+    }
+
+    // Complete per-user isolation: brand-new registered users NEVER inherit sample Rey Gerald medical data or trails
+    return {
+      ...base,
+      currentUser: userObj,
+      users: publicUsers,
+      medicines: [],
+      doseLogs: [],
+      incidentReports: [],
+      watchedVideos: [],
+      activeHike: null,
+      completedTrails: [],
+      learningProgress: { completedLessons: [], quizScores: {}, earnedBadges: [] },
+      checklists: base.checklists.map(c => ({ ...c, packed: false })),
+      todos: base.todos.map(t => ({ ...t, completed: false, assignee: userObj.name }))
+    };
+  }
+
+  _mergeVaultWithTemplate(saved, fallback) {
+    return {
+      ...fallback,
+      ...saved,
+      currentUser: { ...fallback.currentUser, ...(saved.currentUser || {}) },
+      campoutInfo: { ...fallback.campoutInfo, ...(saved.campoutInfo || {}) },
+      settings: { ...fallback.settings, ...(saved.settings || {}) },
+      patrolGear: Array.isArray(saved.patrolGear) ? saved.patrolGear : fallback.patrolGear,
+      medicines: Array.isArray(saved.medicines) ? saved.medicines : fallback.medicines,
+      doseLogs: Array.isArray(saved.doseLogs) ? saved.doseLogs : fallback.doseLogs,
+      todos: Array.isArray(saved.todos) ? saved.todos : fallback.todos,
+      completedTrails: Array.isArray(saved.completedTrails) ? saved.completedTrails : (fallback.completedTrails || []),
+      activeHike: saved.activeHike !== undefined ? saved.activeHike : null
+    };
   }
 
   loadState() {
-    const saved = window.StorageService ? window.StorageService.load() : null;
-    if (saved) {
-      return {
-        ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-        ...saved,
-        currentUser: { ...DEFAULT_STATE.currentUser, ...(saved.currentUser || {}) },
-        campoutInfo: { ...DEFAULT_STATE.campoutInfo, ...(saved.campoutInfo || {}) },
-        settings: { ...DEFAULT_STATE.settings, ...(saved.settings || {}) },
-        patrolGear: Array.isArray(saved.patrolGear) ? saved.patrolGear : JSON.parse(JSON.stringify(DEFAULT_STATE.patrolGear))
-      };
+    if (window.AuthService) {
+      window.AuthService.init();
+      const acct = window.AuthService.getCurrentAccount();
+      if (acct) {
+        return this._loadVaultForAccount(acct);
+      }
     }
-    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const saved = window.StorageService ? window.StorageService.load() : null;
+    const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    if (saved) {
+      return this._mergeVaultWithTemplate(saved, base);
+    }
+    return base;
+  }
+
+  _loadVaultForAccount(account, createFresh = false) {
+    const template = this.buildFreshUserVault(account);
+    if (!createFresh && window.StorageService) {
+      const savedVault = window.StorageService.loadVault(account.id);
+      if (savedVault) {
+        const merged = this._mergeVaultWithTemplate(savedVault, template);
+        if (window.AuthService) {
+          merged.users = window.AuthService.getPublicAccountsForTroop();
+        }
+        return merged;
+      }
+    }
+    if (window.StorageService) {
+      window.StorageService.saveVault(account.id, template);
+    }
+    return template;
+  }
+
+  activateUserAccount(account, options = {}) {
+    if (!account) return;
+    this.state = this._loadVaultForAccount(account, Boolean(options.createFresh));
+    this.notifyListeners();
   }
 
   saveState() {
+    const uid = this.state?.currentUser?.id;
     if (window.StorageService) {
-      window.StorageService.save(this.state);
+      if (uid && window.AuthService && window.AuthService.isAuthenticated()) {
+        window.StorageService.saveVault(uid, this.state);
+        window.AuthService.syncCurrentAccountProfile(this.state.currentUser);
+      } else {
+        window.StorageService.save(this.state);
+      }
     }
     this.notifyListeners();
   }
@@ -1301,11 +1448,32 @@ class StateManager {
     const newReport = {
       id: 'inc-ph-' + Date.now(),
       incidentDate: phTime,
+      approved: false,
+      approvedBy: '',
+      approvedAt: '',
       ...report
     };
     this.state.incidentReports.unshift(newReport);
     this.saveState();
     return newReport;
+  }
+
+  approveIncidentReport(reportId, approverName) {
+    const rep = (this.state.incidentReports || []).find(r => r.id === reportId);
+    if (!rep) return null;
+    const now = new Date();
+    const phTime = new Date(now.getTime() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    rep.approved = true;
+    rep.approvedBy = approverName || this.state.currentUser?.name || 'Scout Leader';
+    rep.approvedAt = phTime;
+    this.saveState();
+    return rep;
+  }
+
+  updateTrailData(activeHike, completedTrails) {
+    if (activeHike !== undefined) this.state.activeHike = activeHike;
+    if (completedTrails !== undefined) this.state.completedTrails = completedTrails;
+    this.saveState();
   }
 
   // Backup and Reset
@@ -1317,18 +1485,24 @@ class StateManager {
     try {
       const parsed = JSON.parse(jsonString);
       if (parsed.kitItems && parsed.medicines) {
-        this.state = parsed;
+        const owner = this.state.currentUser;
+        this.state = { ...this._mergeVaultWithTemplate(parsed, this.state), currentUser: { ...owner, ...(parsed.currentUser || {}), id: owner.id } };
         this.saveState();
         return true;
       }
     } catch (e) {
-      console.error('Invalid JSON for state import:', e);
+      console.error('Invalid JSON for state import');
     }
     return false;
   }
 
   resetToDefault() {
-    this.state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const acct = window.AuthService ? window.AuthService.getCurrentAccount() : null;
+    if (acct) {
+      this.state = this.buildFreshUserVault(acct);
+    } else {
+      this.state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
     this.saveState();
   }
 }

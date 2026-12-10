@@ -53,6 +53,10 @@
 - **ENG ↔ FIL Toggle**: Instant switching between English and Filipino/Tagalog across key navigation and safety warnings.
 - **Android Mobile Compatibility**: Native full-viewport layout on phones (`320px–520px`), `44px+` touch targets, `15px+` readable typography, and zero horizontal overflow.
 
+### 9. 🔐 Offline-First Multi-Account & Trail Logbook (v1.4.0)
+- **Register & Sign In Offline**: SHA-256 hashed Scout, Parent/Guardian, and Scout Leader accounts with complete per-user vault isolation, `"Try Sample Troop 101 Demo"`, and Guardian/Leader PIN gates protecting medical schedules, emergency contacts, troop roster, and incident approvals.
+- **Trail Logbook ("Where the Trail I Go")**: Start existing or custom trails offline, record GPS breadcrumbs on an offline trail SVG canvas, tag waypoints (*River Crossing, Water Source, Dangerous Cliff, Last Signal, Emergency Shelter*), monitor expected return time with pre-filled SOS SMS alerts, and export completed hikes as CSV/Print reports.
+
 ---
 
 ## 🏗️ Project Architecture (MVVM-Inspired Clean Architecture)
@@ -60,30 +64,39 @@
 ```
 ScoutCare/
 ├── index.html
-├── styles.css              # Glassmorphism UI + Light/Dark/System themes
+├── styles.css              # Glassmorphism & Material 3 UI + Light/Dark/System themes
 ├── manifest.json           # PWA manifest (en-PH)
-├── sw.js                   # Offline Service Worker
+├── sw.js                   # Offline Service Worker (v9)
+├── capacitor.config.json   # Capacitor 6 Android native APK wrapper
 ├── vercel.json             # Vercel static deployment config
 ├── .gitignore
 ├── README.md
 └── js/
-    ├── storage.js          # StorageService (LocalStorage persistence)
+    ├── sanitizer.js        # XSS escaping & input cleanup
+    ├── qr.js               # 100% Offline ISO/IEC 18004 SVG QR generator
+    ├── storage.js          # StorageService (Per-user isolated vaults + sync metadata)
     ├── i18n.js             # English & Filipino localization dictionary
     ├── state.js            # Model layer (StateManager & PH seed data)
-    ├── app.js              # Core Router, AudioEngine, Theme & Toast controller
+    ├── app.js              # Core Router, Auth Guard, Native Bridge & Toast controller
     ├── tests.js            # Automated Unit & Safety Test Suite
+    ├── services/
+    │   ├── CryptoService.js # Web Crypto SHA-256 hashing & verification
+    │   ├── AuthService.js   # Multi-account registration, login & PIN gates
+    │   └── TrailService.js  # GPS breadcrumbs, waypoints, return timer & SOS SMS
     └── viewmodels/
-        ├── DashboardVM.js  # Camping Prep Dashboard
-        ├── KitVM.js        # First-Aid Kit Inventory & Shopping List
-        ├── FirstAidVM.js   # 10 Offline Lessons, Quizzes & Badges
-        ├── MedicineVM.js   # Medicine Reminders & Overdose Guardrails
+        ├── AuthVM.js       # Sign In, Register, Demo CTA & PIN verification modal
+        ├── DashboardVM.js  # Camping Prep Dashboard & PIN-gated Leader Roster
+        ├── TrailVM.js      # Offline Trail Logbook & Breadcrumb SVG map
+        ├── KitVM.js        # First-Aid Kit Inventory & Quartermaster Gear
+        ├── FirstAidVM.js   # 10 Offline Lessons & 10-Topic Randomized Quizzes
+        ├── MedicineVM.js   # Medicine Reminders, Native Alarms & Overdose Guardrails
         ├── EmergencyVM.js  # PH SOS (911, 143, 1555, 8911) & DRABC
         ├── CampingVM.js    # PAGASA Signals, Heat Index & PH Hazards
         ├── TodoVM.js       # 4-Category Camping To-Do List
         ├── EssentialsVM.js # Camping Ten Essentials
         ├── LearningVM.js   # YouTube Learning Resources
-        ├── IncidentsVM.js  # Incident Report Form & Log
-        └── ProfileVM.js    # Redesigned Profile & Settings
+        ├── IncidentsVM.js  # Incident Report Form & Leader PIN Approval
+        └── ProfileVM.js    # Profile, Emergency Contacts, ICE Card & Settings
 ```
 
 ---

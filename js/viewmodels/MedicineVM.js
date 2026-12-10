@@ -76,6 +76,13 @@ const MedicineVM = {
   },
 
   setActiveTab(tab) {
+    if (tab === 'history' && window.AuthService && !window.AuthService.isPinUnlocked('guardian') && (window.scoutState.getState().settings?.pinLockEnabled !== false)) {
+      window.AuthService.requirePin('guardian', 'View Private Medication History', () => {
+        this.activeTab = 'history';
+        this.render();
+      });
+      return;
+    }
     this.activeTab = tab;
     this.render();
   },
@@ -404,6 +411,19 @@ const MedicineVM = {
 
   renderDoseHistoryView() {
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const pinLocked = window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('guardian');
+    if (pinLocked) {
+      return `
+        <div class="glass-card privacy-lock-card">
+          <div class="privacy-lock-icon">🛡️</div>
+          <h3>Private Medication History Protected</h3>
+          <p class="text-muted">Enter your Parent / Guardian PIN to inspect detailed medication dose logs.</p>
+          <button class="btn btn-primary" onclick="AuthService.requirePin('guardian', 'View Private Medication History', () => MedicineVM.render())">
+            🔓 Unlock with Guardian PIN
+          </button>
+        </div>
+      `;
+    }
     const logs = window.scoutState.getState().doseLogs || [];
     return `
       <div class="glass-card">
@@ -563,10 +583,18 @@ const MedicineVM = {
   },
 
   openAddMedicineModal() {
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('guardian')) {
+      window.AuthService.requirePin('guardian', 'Add Medicine Schedule', () => this.openEditMedicineModal(null));
+      return;
+    }
     this.openEditMedicineModal(null);
   },
 
   openEditMedicineModal(medId) {
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('guardian')) {
+      window.AuthService.requirePin('guardian', 'Edit Medicine Schedule', () => this.openEditMedicineModal(medId));
+      return;
+    }
     const isEdit = !!medId;
     const med = isEdit
       ? window.scoutState.getState().medicines.find(m => m.id === medId)
@@ -709,6 +737,10 @@ const MedicineVM = {
   },
 
   deletePrescription(id) {
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('guardian')) {
+      window.AuthService.requirePin('guardian', 'Delete Medicine Schedule', () => this.deletePrescription(id));
+      return;
+    }
     const med = (window.scoutState.getState().medicines || []).find(m => m.id === id);
     const label = med ? med.name : 'this medicine';
     if (confirm(`Remove "${label}" from active prescriptions?`)) {

@@ -372,6 +372,10 @@ const KitVM = {
   },
 
   openCheckoutModal(id) {
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Issue / Edit Troop Quartermaster Records', () => this.openCheckoutModal(id));
+      return;
+    }
     const g = (window.scoutState.getState().patrolGear || []).find(item => item.id === id);
     if (!g) return;
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
@@ -420,6 +424,10 @@ const KitVM = {
   },
 
   openAddGearModal() {
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Add Troop Quartermaster Record', () => this.openAddGearModal());
+      return;
+    }
     document.getElementById('modal-container').innerHTML = `
       <div class="modal-overlay" id="kit-modal">
         <div class="modal-card glass-modal">

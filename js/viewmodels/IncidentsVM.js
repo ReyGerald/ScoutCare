@@ -61,9 +61,13 @@ const IncidentsVM = {
               </div>
               <p><strong>Parent Notified:</strong> ${r.parentNotified ? `✅ Yes (${esc(r.parentContactTime || 'Logged')})` : '❌ Pending'}</p>
               <p><strong>Outcome:</strong> ${esc(r.outcome)}</p>
+              <p><strong>Leader Approval:</strong> ${r.approved ? `<span class="status-pill status-ok">✅ Approved by ${esc(r.approvedBy)} (${esc(r.approvedAt)})</span>` : `<span class="status-pill status-low">⏳ Pending Leader Approval</span>`}</p>
             </div>
 
             <div class="inc-card-footer">
+              ${!r.approved ? `
+                <button class="btn btn-sm btn-primary" onclick="IncidentsVM.approveReport('${esc(r.id)}')">🧭 Approve Report</button>
+              ` : ''}
               <button class="btn btn-sm btn-outline" onclick="window.print()">🖨️ Print</button>
               <button class="btn btn-sm btn-outline" onclick="IncidentsVM.exportSingleReport('${esc(r.id)}')">📤 Export TXT</button>
             </div>
@@ -193,6 +197,19 @@ const IncidentsVM = {
   closeModal() {
     const m = document.getElementById('incident-modal');
     if (m) m.remove();
+  },
+
+  approveReport(id) {
+    const runApprove = () => {
+      const current = window.scoutState.getState().currentUser;
+      window.scoutState.approveIncidentReport(id, current ? `${current.name} (${current.rank || 'Leader'})` : 'Scout Leader');
+      if (window.App) window.App.showToast('✅ Incident report approved!', 'success');
+    };
+    if (window.AuthService && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Approve Incident Report', runApprove);
+      return;
+    }
+    runApprove();
   },
 
   exportSingleReport(id) {
