@@ -330,57 +330,58 @@ const ExpeditionMapVM = {
     container.innerHTML = `
       <!-- Explore Hub Top Switcher: Visayas Map vs Trail Logbook -->
       <div class="explore-mode-bar mb-2">
-        <button class="pill-btn active" onclick="App.navigateTo('expedition')">🗺️ Visayas Offline Map</button>
+        <button class="pill-btn active" onclick="App.navigateTo('expedition')">🗺️ Camps & Map</button>
         <button class="pill-btn" onclick="App.navigateTo('trails')">🥾 Trail Logbook</button>
         <button class="btn btn-sm btn-danger" style="margin-left:auto;" onclick="App.navigateTo('emergency')">🚨 SOS</button>
       </div>
 
-      <!-- Expedition Top Bar -->
-      <div class="screen-header mb-3">
+      <!-- Compact Expedition Header -->
+      <div class="screen-header mb-2">
         <div class="screen-title-group">
-          <span class="badge-tag">BSP Visayas Region</span>
-          <h1 class="screen-title">${window.I18n ? window.I18n.t('exp_title') : '⚜️ Visayas Scout Expedition Map'}</h1>
-          <p class="screen-subtitle">${window.I18n ? window.I18n.t('exp_sub') : '48 Main Destinations • 30 Jamboree Candidates • 100% Offline Emergency Directory'}</p>
+          <span class="badge-tag">🇵🇭 BSP Visayas Guide</span>
+          <h1 class="screen-title">${window.I18n ? window.I18n.t('exp_title') : '🗺️ Visayas Camp Explorer'}</h1>
+          <p class="screen-subtitle">48 Sites • 30 Jamboree Grounds • Offline Hospital & Permit Info</p>
         </div>
         <div class="screen-header-actions">
           <button class="btn btn-sm btn-outline-light" onclick="ExpeditionMapVM.exportDirectoryCSV()" title="Export Directory to CSV" aria-label="Export Visayas destinations to CSV">
-            ${window.I18n ? window.I18n.t('exp_csv') : '📥 CSV Export'}
+            ${window.I18n ? window.I18n.t('exp_csv') : '📥 CSV'}
           </button>
         </div>
       </div>
 
       <!-- Offline Status Banner -->
       ${this.isOfflineMode ? `
-        <div class="offline-callout-banner glass-card mb-3" role="status">
+        <div class="offline-callout-banner glass-card mb-2" role="status">
           <div class="callout-icon">📡</div>
           <div class="callout-body">
             <strong>OFFLINE FIELD MODE ACTIVE</strong>
-            <p>No cellular data connection detected. Map tiles are safely bypassed; all 78 destinations, emergency numbers, and hospital evacuation routes remain 100% accessible!</p>
+            <p>All 78 destinations, MDRRMO contacts, and hospital routes stay 100% available offline.</p>
           </div>
         </div>
       ` : ''}
 
       <!-- Expedition Navigation Tabs -->
-      <div class="expedition-tabs mb-3" role="tablist" aria-label="Expedition Views">
+      <div class="expedition-tabs mb-2" role="tablist" aria-label="Expedition Views">
         <button role="tab" aria-selected="${this.activeTab === 'map'}" class="exp-tab-btn ${this.activeTab === 'map' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('map')">
-          ${window.I18n ? window.I18n.t('exp_tab_map') : '🗺️ Interactive Map'}
+          🗺️ Map
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'directory'}" class="exp-tab-btn ${this.activeTab === 'directory' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('directory')">
-          ${window.I18n ? window.I18n.t('exp_tab_dir') : '📋 Destinations'} (<span id="expedition-dir-count">${filteredDestinations.length}</span>)
+          📋 Sites (<span id="expedition-dir-count">${filteredDestinations.length}</span>)
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'jamboree'}" class="exp-tab-btn ${this.activeTab === 'jamboree' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('jamboree')">
-          ${window.I18n ? window.I18n.t('exp_tab_jam') : '🏕️ Jamboree Venues'} (<span id="expedition-jamboree-count">${filteredVenues.length}</span>)
+          🏕️ Jamboree (<span id="expedition-jamboree-count">${filteredVenues.length}</span>)
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'calculator'}" class="exp-tab-btn ${this.activeTab === 'calculator' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('calculator')">
-          ${window.I18n ? window.I18n.t('exp_tab_calc') : '🚌 Transport Calculator'}
+          🚌 Budget
         </button>
         <button role="tab" aria-selected="${this.activeTab === 'permits'}" class="exp-tab-btn ${this.activeTab === 'permits' ? 'active' : ''}" onclick="ExpeditionMapVM.setTab('permits')">
-          ${window.I18n ? window.I18n.t('exp_tab_permits') : '📜 Permits & Clearances'}
+          📜 Permits
         </button>
       </div>
 
-      <!-- Search & Province Filter Bar -->
-      <div class="glass-card expedition-filters-card mb-3">
+      <!-- Search & Province Filter Bar (Shown only on Map, Sites, and Jamboree tabs) -->
+      ${['map', 'directory', 'jamboree'].includes(this.activeTab) ? `
+      <div class="glass-card expedition-filters-card mb-2">
         <div class="search-input-group">
           <span class="search-icon" aria-hidden="true">🔍</span>
           <input type="text" id="expedition-search-input" class="input-field"
@@ -408,6 +409,7 @@ const ExpeditionMapVM = {
             </select>
           </div>
 
+          ${this.activeTab !== 'jamboree' ? `
           <div class="filter-col">
             <label class="filter-lbl" for="exp-type-select">Category:</label>
             <select id="exp-type-select" class="input-select" onchange="ExpeditionMapVM.setType(this.value)">
@@ -421,8 +423,10 @@ const ExpeditionMapVM = {
               <option value="Island" ${this.selectedType === 'Island' ? 'selected' : ''}>Islands & Sandbars</option>
             </select>
           </div>
+          ` : ''}
         </div>
       </div>
+      ` : ''}
 
       <!-- Dynamic Tab Content Area (Updated independently without destroying search focus) -->
       <div id="expedition-dynamic-content">

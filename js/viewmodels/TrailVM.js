@@ -123,40 +123,39 @@ const TrailVM = {
     const completed = state.completedTrails || [];
     const stats = window.TrailService ? window.TrailService.getSummaryStats() : { totalHikes: 0, totalKm: 0, totalHours: 0 };
 
+    const guardian = window.TrailService && typeof window.TrailService.resolveGuardianContact === 'function'
+      ? window.TrailService.resolveGuardianContact()
+      : { name: 'Guardian', phone: '' };
+
     container.innerHTML = `
       <!-- Explore Hub Top Switcher: Visayas Map vs Trail Logbook -->
       <div class="explore-mode-bar mb-2">
-        <button class="pill-btn" onclick="App.navigateTo('expedition')">🗺️ Visayas Offline Map</button>
+        <button class="pill-btn" onclick="App.navigateTo('expedition')">🗺️ Camps & Map</button>
         <button class="pill-btn active" onclick="App.navigateTo('trails')">🥾 Trail Logbook</button>
         <button class="btn btn-sm btn-danger" style="margin-left:auto;" onclick="App.navigateTo('emergency')">🚨 SOS</button>
       </div>
 
-      <div class="screen-header">
+      <div class="screen-header mb-2">
         <div class="screen-title-group">
-          <span class="badge-tag">🥾 Offline Expedition Tracker</span>
-          <h1 class="screen-title">Where the Trail I Go</h1>
-          <p class="screen-subtitle">GPS breadcrumbs, offline waypoints, weather check & return safety timer.</p>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm btn-outline" onclick="TrailVM.exportCsv()">📥 CSV</button>
-          <button class="btn btn-sm btn-outline" onclick="TrailVM.exportGpx()">🧭 GPX</button>
-          <button class="btn btn-sm btn-outline" onclick="window.print()">🖨️ Print</button>
+          <span class="badge-tag">🥾 Offline Trail Logbook</span>
+          <h1 class="screen-title">Trail Logbook & Safety</h1>
+          <p class="screen-subtitle">Plan hike routes, check in at checkpoints, and text ${esc(guardian.name)}${guardian.phone ? ` (${esc(guardian.phone)})` : ''}.</p>
         </div>
       </div>
 
-      <!-- Summary Stats (Hikes, Kilometers, Hours) -->
-      <div class="trail-stats-grid">
+      <!-- Compact 3-Stat Pill Bar -->
+      <div class="trail-stats-grid" style="margin-bottom:0.65rem;">
         <div class="glass-card trail-stat-box">
           <span class="trail-stat-val">${stats.totalHikes}</span>
-          <span class="trail-stat-lbl">Total Hikes</span>
+          <span class="trail-stat-lbl">Hikes</span>
         </div>
         <div class="glass-card trail-stat-box">
           <span class="trail-stat-val">${stats.totalKm} km</span>
-          <span class="trail-stat-lbl">Total Distance</span>
+          <span class="trail-stat-lbl">Distance</span>
         </div>
         <div class="glass-card trail-stat-box">
           <span class="trail-stat-val">${stats.totalHours} hrs</span>
-          <span class="trail-stat-lbl">Hiking Hours</span>
+          <span class="trail-stat-lbl">Hours</span>
         </div>
       </div>
 
@@ -164,26 +163,33 @@ const TrailVM = {
 
       <!-- Completed Trails Logbook -->
       <div class="glass-card">
-        <div class="card-header-flex">
+        <div class="card-header-flex" style="margin-bottom:0.55rem;">
           <h3>🏁 Completed Trails (${completed.length})</h3>
-          <label class="btn btn-sm btn-outline file-input-label" style="cursor:pointer;">
-            📤 Import GPX
-            <input type="file" accept=".gpx,application/gpx+xml" style="display:none;" onchange="TrailVM.handleImportGpxFile(event)">
-          </label>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-outline" onclick="TrailVM.exportCsv()">📥 CSV</button>
+            <button class="btn btn-sm btn-outline" onclick="TrailVM.exportGpx()">🧭 GPX</button>
+            <label class="btn btn-sm btn-outline file-input-label" style="cursor:pointer;">
+              📤 Import
+              <input type="file" accept=".gpx,application/gpx+xml" style="display:none;" onchange="TrailVM.handleImportGpxFile(event)">
+            </label>
+          </div>
         </div>
         ${completed.length === 0 ? `
-          <div class="empty-state-box" style="padding:1.2rem;">
+          <div class="empty-state-box" style="padding:1rem;">
             <div class="empty-icon">⛰️</div>
             <h4>No Completed Hikes Yet</h4>
-            <p class="text-muted">Start a hike above and tap "Safely Back" upon return to record your trail logbook.</p>
+            <p class="text-muted">Start a hike above and tap "Safely Back" upon return to record your logbook and text your Guardian.</p>
           </div>
         ` : `
           <div class="trail-completed-list">
-            ${completed.map(t => `
+            ${completed.map(t => {
+              const smsUri = window.TrailService ? window.TrailService.buildSmsUri(null, window.TrailService.buildSafeReturnSmsText(t)) : '#';
+              const gLabel = guardian.phone ? `${guardian.phone}` : 'Add Guardian #';
+              return `
               <div class="trail-history-card">
                 <div class="trail-history-top">
                   <div>
-                    <h4>${esc(t.trailName)}</h4>
+                    <h4 style="margin:0;">${esc(t.trailName)}</h4>
                     <small class="text-muted">📅 ${esc(t.date)} • 📍 ${esc([t.barangay, t.municipality, t.province].filter(v => v && v !== 'N/A').join(', '))}</small>
                   </div>
                   <span class="status-pill status-ok">${esc(t.difficulty || 'Moderate')}</span>
@@ -192,16 +198,25 @@ const TrailVM = {
                   <span class="meta-tag">📏 ${t.distanceKm} km</span>
                   <span class="meta-tag">⏱️ ${t.durationHours} hrs</span>
                   ${t.elevationGainM ? `<span class="meta-tag">⛰️ +${t.elevationGainM}m</span>` : ''}
-                  <span class="meta-tag">📌 ${t.waypointCount || 0} waypoints</span>
-                  ${t.rosterConfirmedReturn ? `<span class="status-pill status-ok">🧭 Confirmed by ${esc(t.rosterConfirmedBy || 'Captain')}</span>` : ''}
-                  ${t.companions ? `<span class="meta-tag">👥 ${esc(t.companions)}</span>` : ''}
+                  <span class="meta-tag">📌 ${t.waypointCount || 0} pts</span>
+                  ${t.rosterConfirmedReturn ? `<span class="status-pill status-ok">🧭 Confirmed (${esc(t.rosterConfirmedBy || 'Captain')})</span>` : ''}
                 </div>
-                <div style="margin-top:6px;">
-                  <a class="btn btn-sm btn-outline" href="${window.TrailService ? window.TrailService.buildSmsUri(null, window.TrailService.buildSafeReturnSmsText(t)) : '#'}">📲 Send Safe Return SMS</a>
+                <div style="margin-top:0.5rem; display:flex; gap:6px; flex-wrap:wrap;">
+                  ${guardian.phone ? `
+                    <a class="btn btn-sm btn-primary" href="${smsUri}" onclick="TrailVM.openSmsHelperModal('return', '${esc(t.id)}')">
+                      📲 Send Safe Return SMS (${esc(gLabel)})
+                    </a>
+                  ` : `
+                    <button class="btn btn-sm btn-primary" onclick="TrailVM.openSmsHelperModal('return', '${esc(t.id)}')">
+                      📲 Send Safe Return SMS (${esc(gLabel)})
+                    </button>
+                  `}
+                  <button class="btn btn-sm btn-outline" onclick="TrailVM.exportSingleGpx('${esc(t.id)}')">🧭 GPX</button>
                 </div>
-                ${t.notes ? `<p class="text-muted" style="font-size:0.8rem; margin-top:4px;">📝 ${esc(t.notes)}</p>` : ''}
+                ${t.notes ? `<p class="text-muted" style="font-size:0.78rem; margin-top:4px;">📝 ${esc(t.notes)}</p>` : ''}
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         `}
       </div>
@@ -211,29 +226,36 @@ const TrailVM = {
   renderStartHikeForm(esc) {
     const destinations = window.VisayasDirectory ? window.VisayasDirectory.getAllDestinations() : [];
     const venues = window.VisayasDirectory ? window.VisayasDirectory.getAllCandidateVenues() : [];
-    const allOptions = [...destinations, ...venues];
+    const byProv = {};
+    destinations.forEach(d => {
+      byProv[d.province] = byProv[d.province] || [];
+      byProv[d.province].push(d);
+    });
     const w = this.weatherAdvisory;
 
     return `
       <div class="glass-card trail-start-card">
         <div class="card-header-flex">
-          <h3>🥾 Start New Hike</h3>
+          <h3>🥾 Step 1: Plan & Start Hike</h3>
           <div class="pill-group" style="margin-bottom:0;">
-            <button type="button" class="pill-btn ${this.startMode === 'existing' ? 'active' : ''}" onclick="TrailVM.setStartMode('existing')">Existing Trail</button>
+            <button type="button" class="pill-btn ${this.startMode === 'existing' ? 'active' : ''}" onclick="TrailVM.setStartMode('existing')">Directory (78)</button>
             <button type="button" class="pill-btn ${this.startMode === 'custom' ? 'active' : ''}" onclick="TrailVM.setStartMode('custom')">Custom Trail</button>
           </div>
         </div>
 
-        <form onsubmit="TrailVM.handleStartHike(event)" style="margin-top:0.7rem;">
+        <form onsubmit="TrailVM.handleStartHike(event)" style="margin-top:0.6rem;">
           ${this.startMode === 'existing' ? `
             <div class="form-group">
-              <label class="form-label" for="trail-existing-select">Select Directory Trail (78 Visayas Destinations & Camps) *</label>
+              <label class="form-label" for="trail-existing-select">Destination / Trail (Grouped by Province) *</label>
               <select id="trail-existing-select" class="input-field" required>
-                ${allOptions.map(d => `
-                  <option value="${esc(d.id)}" ${d.id === this.preselectedTrailId ? 'selected' : ''}>
-                    ${esc(d.province)} — ${esc(d.name)} (${esc(d.municipality)})
-                  </option>
+                ${Object.entries(byProv).map(([prov, list]) => `
+                  <optgroup label="📍 ${esc(prov)} (${list.length})">
+                    ${list.map(d => `<option value="${esc(d.id)}" ${d.id === this.preselectedTrailId ? 'selected' : ''}>${esc(d.name)} (${esc(d.municipality)})</option>`).join('')}
+                  </optgroup>
                 `).join('')}
+                <optgroup label="🏕️ Candidate Jamboree Venues (${venues.length})">
+                  ${venues.map(v => `<option value="${esc(v.id)}" ${v.id === this.preselectedTrailId ? 'selected' : ''}>${esc(v.province)} — ${esc(v.name)} (${esc(v.municipality)})</option>`).join('')}
+                </optgroup>
               </select>
             </div>
           ` : `
@@ -376,14 +398,13 @@ const TrailVM = {
         ${this.renderBreadcrumbSvg(active, esc)}
 
         <div class="trail-sms-bar" style="margin-top:0.65rem; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <button class="btn btn-sm btn-primary" onclick="TrailVM.recordGpsNow()">📍 Record GPS</button>
+          <button class="btn btn-sm btn-primary" onclick="TrailVM.recordGpsNow()">📍 Save GPS</button>
           <button class="btn btn-sm btn-outline" onclick="TrailVM.toggleTracking()">
-            ${active.gpsTrackingActive ? '⏸️ Pause Auto-GPS' : '▶️ Resume Auto-GPS'}
+            ${active.gpsTrackingActive ? '⏸️ Pause GPS' : '▶️ Resume GPS'}
           </button>
           <button class="btn btn-sm btn-outline-light" onclick="TrailVM.openWaypointModal()">📌 Waypoint (${waypoints.length})</button>
-          <a class="btn btn-sm btn-outline" href="${window.TrailService.buildSmsUri(active, window.TrailService.buildHikeStartSmsText(active))}" onclick="TrailVM.handleSmsOpened()">📲 Start SMS</a>
-          <a class="btn btn-sm btn-outline" href="${window.TrailService.buildSmsUri(active, window.TrailService.buildCheckpointSmsText(active))}" onclick="TrailVM.handleSmsOpened()">📍 Checkpoint SMS</a>
-          <button class="btn btn-sm btn-outline-danger" onclick="TrailVM.confirmDiscardHike()">🗑️ Discard Hike</button>
+          <button class="btn btn-sm btn-outline" onclick="TrailVM.openSmsHelperModal('checkpoint')">📲 Message Guardian</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="TrailVM.confirmDiscardHike()">🗑️ Discard</button>
         </div>
         <div style="margin-top:0.45rem; font-size:0.75rem; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <span class="text-muted">SMS Notification Status: <strong>${esc(active.smsStatus || 'Pending')}</strong></span>
@@ -704,6 +725,114 @@ const TrailVM = {
       if (window.App) window.App.showToast('🧭 Trail exported as GPX track!', 'success');
     } else if (window.App) {
       window.App.showToast('Start or complete a hike first to export GPX.', 'warning');
+    }
+  },
+
+  exportSingleGpx(trailId) {
+    const t = (window.scoutState.getState().completedTrails || []).find(x => x.id === trailId);
+    if (t && window.TrailService.exportGpx(t)) {
+      if (window.App) window.App.showToast(`🧭 Exported ${t.trailName} to GPX!`, 'success');
+    }
+  },
+
+  openSmsHelperModal(kind = 'return', trailId = '') {
+    const state = window.scoutState.getState();
+    const gInfo = window.TrailService.resolveGuardianContact();
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
+    const active = state.activeHike;
+    const trail = trailId ? (state.completedTrails || []).find(t => t.id === trailId) : (state.completedTrails || [])[0];
+
+    let msgText = '';
+    if (kind === 'return' && trail) {
+      msgText = window.TrailService.buildSafeReturnSmsText(trail);
+    } else if (kind === 'start' && active) {
+      msgText = window.TrailService.buildHikeStartSmsText(active);
+    } else if (kind === 'overdue' && active) {
+      msgText = window.TrailService.buildOverdueSmsText(active);
+    } else if (active) {
+      msgText = window.TrailService.buildCheckpointSmsText(active);
+    } else if (trail) {
+      msgText = window.TrailService.buildSafeReturnSmsText(trail);
+    } else {
+      msgText = `SCOUTCARE PH: ${state.currentUser?.name || 'Scout'} check-in update.`;
+    }
+
+    const cleanPhone = safeTel(gInfo.phone || gInfo.rawPhone || '');
+    const href = cleanPhone ? `sms:${cleanPhone}?body=${encodeURIComponent(msgText)}` : `sms:?body=${encodeURIComponent(msgText)}`;
+
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="trail-sms-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>📲 Text Guardian (${esc(gInfo.name)})</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('trail-sms-modal')?.remove()">✕</button>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sms-guard-phone">Guardian Phone Number (PH 09XX) *</label>
+            <div style="display:flex; gap:6px;">
+              <input type="tel" id="sms-guard-phone" class="input-field" value="${esc(gInfo.rawPhone || gInfo.phone || '')}" placeholder="e.g. 0995XXXXXXX">
+              <button type="button" class="btn btn-sm btn-outline" onclick="TrailVM.saveGuardianPhoneForSms()">Save #</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sms-draft-body">Message Preview</label>
+            <textarea id="sms-draft-body" class="input-field" rows="3">${esc(msgText)}</textarea>
+          </div>
+          <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="TrailVM.copySmsModalText()">📋 Copy Text</button>
+            <a id="sms-launch-anchor" class="btn btn-sm btn-primary" href="${href}" onclick="TrailVM.launchSmsFromModal(event)">📲 Open Messages App</a>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  saveGuardianPhoneForSms() {
+    const raw = document.getElementById('sms-guard-phone')?.value || '';
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText(raw, 30) : raw.trim();
+    const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
+    const tel = safeTel(clean);
+    if (!tel) {
+      if (window.App) window.App.showToast('Enter a valid Guardian mobile number (e.g. 0995...).', 'warning');
+      return null;
+    }
+    window.scoutState.updateProfile({ guardianPhone: clean, emergencyContactPhone: clean });
+    const body = document.getElementById('sms-draft-body')?.value || '';
+    const anchor = document.getElementById('sms-launch-anchor');
+    if (anchor) anchor.href = `sms:${tel}?body=${encodeURIComponent(body)}`;
+    if (window.App) window.App.showToast(`Saved Guardian SMS # (${clean})!`, 'success');
+    return tel;
+  },
+
+  launchSmsFromModal(event) {
+    const phoneInput = document.getElementById('sms-guard-phone')?.value || '';
+    const body = document.getElementById('sms-draft-body')?.value || '';
+    const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
+    const tel = safeTel(phoneInput);
+    if (!tel) {
+      event.preventDefault();
+      if (window.App) window.App.showToast('Enter your Guardian phone number first.', 'warning');
+      return;
+    }
+    if (phoneInput !== (window.scoutState.getState().currentUser?.guardianPhone || '')) {
+      window.scoutState.updateProfile({ guardianPhone: phoneInput.trim(), emergencyContactPhone: phoneInput.trim() });
+    }
+    const targetUri = `sms:${tel}?body=${encodeURIComponent(body)}`;
+    const anchor = document.getElementById('sms-launch-anchor');
+    if (anchor) anchor.href = targetUri;
+    if (window.scoutState.getState().activeHike) {
+      window.TrailService.setHikeSmsStatus('Pending');
+    }
+    if (window.App) window.App.showToast(`Opening Messages to ${tel}...`, 'info');
+  },
+
+  copySmsModalText() {
+    const body = document.getElementById('sms-draft-body')?.value || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(body).then(() => {
+        if (window.App) window.App.showToast('📋 Message copied! Paste into SMS / Messenger.', 'success');
+      });
     }
   }
 };

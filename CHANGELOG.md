@@ -2,6 +2,14 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.6.1] - Guardian SMS Routing Fix, Clean Explore & Trail Logbook Redesign
+### Fixed
+- **Completed Trails Safe Return SMS & Android 14 Intents (`AndroidManifest.xml`, `TrailService.js`, `TrailVM.js`, `EmergencyVM.js`):** Added `<queries>` intent declarations for `sms:`, `smsto:`, and `tel:` on Android 11–14+, added `TrailService.resolveGuardianContact()` to resolve linked Guardian phone numbers automatically, and wired a reliable **Text Guardian** compose/copy sheet with inline phone-number editing for Completed Trails and Active Hikes.
+- **Explore Filter Clutter (`ExpeditionMapVM.js`):** Hid destination/province/category filter boxes when viewing Transport Budget and Permits tabs, and hid the unused Category selector on the Jamboree Venues tab.
+
+### Changed
+- **Clearer Trail Logbook & Grouped Trails (`TrailVM.js`):** Grouped all 78 Visayas sites by Province (`<optgroup>`), replaced `"Where the Trail I Go"` with `"Trail Logbook & Safety"`, moved CSV/GPX/Import tools cleanly into Completed Trails, and added 1-tap App & APK Share Links (`ProfileVM.shareAppLinks()`).
+
 ## [1.6.0] - 5-Stage Expedition Lifecycle, Compact FA/Kit/Meds Redesign & Deep Bug Fixes
 ### Added
 - **5-Stage Scout–Guardian–Captain Expedition Lifecycle (`TrailService.js`, `state.js`, `DashboardVM.js`, `TrailVM.js`):** Implemented full unified tracking across **Ready for Camp**, **On Expedition**, **At Checkpoint**, **Overdue**, and **Safely Returned**:

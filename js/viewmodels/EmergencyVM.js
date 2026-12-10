@@ -54,8 +54,11 @@ const EmergencyVM = {
 
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const tel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || ''));
-    const gPhone = user.guardianPhone || '09655433';
-    const gName = user.guardianName || 'Mary Grace Timaan';
+    const gInfo = window.TrailService && typeof window.TrailService.resolveGuardianContact === 'function'
+      ? window.TrailService.resolveGuardianContact()
+      : { phone: user.guardianPhone || '', name: user.guardianName || 'Guardian' };
+    const gPhone = gInfo.phone || user.guardianPhone || '09655433';
+    const gName = gInfo.name || user.guardianName || 'Mary Grace Timaan';
 
     container.innerHTML = `
       <div class="emergency-screen-banner">
@@ -346,8 +349,11 @@ const EmergencyVM = {
   shareLocationSms() {
     if (!this.currentCoords) return;
     const user = window.scoutState?.getState()?.currentUser || {};
+    const gInfo = window.TrailService && typeof window.TrailService.resolveGuardianContact === 'function'
+      ? window.TrailService.resolveGuardianContact()
+      : { phone: '' };
     const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
-    const phone = safeTel(user.guardianPhone || '');
+    const phone = gInfo.phone || safeTel(user.guardianPhone || '');
     const body = encodeURIComponent(`SCOUTCARE PH SOS: ${user.name || 'Scout'} needs assistance. GPS: Lat ${this.currentCoords.lat}, Lng ${this.currentCoords.lng} (±${this.currentCoords.accuracy}m).`);
     window.location.href = phone ? `sms:${phone}?body=${body}` : `sms:?body=${body}`;
   }

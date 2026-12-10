@@ -495,25 +495,47 @@ const ProfileVM = {
         </div>
       </div>
 
-      <!-- Android APK Card (Infinix GT 20 Pro / Offline Native App) -->
+      <!-- Android APK & Share App Card (Infinix GT 20 Pro / Offline Native App) -->
       <div class="glass-card">
-        <h3>📱 Android App (APK) — Infinix GT 20 Pro</h3>
+        <h3>📱 Android App (APK) & Share with Troop</h3>
         ${window.App && window.App.isNativeApp && window.App.isNativeApp() ? `
-          <p class="text-success" style="margin-bottom:0.4rem;">✅ Running Native Android App (<code>ph.scoutcare.app</code>) — 100% Offline Bundle & Native Alarms Active.</p>
+          <p class="text-success" style="margin-bottom:0.45rem;">✅ Running Native Android App (<code>ph.scoutcare.app</code>) — 100% Offline Bundle & Native Alarms Active.</p>
         ` : `
-          <p class="text-muted" style="margin-bottom:0.65rem;">Download the standalone Android 14 APK for 100% offline use in mountain dead zones & native medicine dose notifications.</p>
-          <div class="backup-actions-grid">
-            <a class="btn btn-primary" href="${this.APK_DOWNLOAD_URL}" target="_blank" rel="noopener">📦 Download ScoutCare-PH.apk</a>
-            <button class="btn btn-outline" onclick="ProfileVM.openApkQrModal()">📲 Scan QR to Phone</button>
-            <a class="btn btn-outline" href="${this.RELEASES_URL}" target="_blank" rel="noopener">🌐 GitHub Releases</a>
-          </div>
+          <p class="text-muted" style="margin-bottom:0.6rem;">Download the Android 14 APK for 100% offline camping & native medicine alarms, or share with your Scout patrol.</p>
         `}
+        <div class="backup-actions-grid">
+          <a class="btn btn-primary" href="${this.APK_DOWNLOAD_URL}" target="_blank" rel="noopener">📦 Download APK</a>
+          <button class="btn btn-outline" onclick="ProfileVM.shareAppLinks()">📤 Copy / Share Links</button>
+          <button class="btn btn-outline" onclick="ProfileVM.openApkQrModal()">📲 Scan QR to Phone</button>
+          <a class="btn btn-outline" href="${this.RELEASES_URL}" target="_blank" rel="noopener">🌐 GitHub Releases</a>
+        </div>
       </div>
     `;
   },
 
+  WEB_APP_URL: 'https://scout-care.vercel.app/',
   APK_DOWNLOAD_URL: 'https://github.com/ReyGerald/ScoutCare/releases/latest/download/ScoutCare-PH.apk',
   RELEASES_URL: 'https://github.com/ReyGerald/ScoutCare/releases',
+
+  async shareAppLinks() {
+    const shareText = [
+      'ScoutCare PH — Boy Scout First Aid, Kit & Trail Safety App',
+      `Direct Android APK: ${this.APK_DOWNLOAD_URL}`,
+      `Live Web / PWA App: ${this.WEB_APP_URL}`
+    ].join('\n');
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'ScoutCare PH (Android APK + Web)', text: shareText, url: this.APK_DOWNLOAD_URL });
+        return;
+      }
+    } catch (_) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(shareText);
+      if (window.App) window.App.showToast('📋 Copied APK & Web links! Ready to paste & share.', 'success');
+    } else if (window.App) {
+      window.App.showToast(`Share: ${this.APK_DOWNLOAD_URL}`, 'info', 4000);
+    }
+  },
 
   openConsentQrModal(targetScoutId = null) {
     const state = window.scoutState.getState();

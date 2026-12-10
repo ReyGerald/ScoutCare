@@ -451,13 +451,32 @@ const TrailService = {
     ].join('\n');
   },
 
-  buildSmsUri(active = null, customBodyText = null) {
+  resolveGuardianContact() {
     const state = window.scoutState?.getState() || {};
     const user = state.currentUser || {};
     const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
-    const target = safeTel(user.guardianPhone || user.emergencyContactPhone || user.phone || '');
+
+    let linkedGuardian = null;
+    if (window.AuthService && typeof window.AuthService.getAccounts === 'function') {
+      const accts = window.AuthService.getAccounts();
+      linkedGuardian = accts.find(a =>
+        a.role === 'guardian' &&
+        Boolean(a.isDemo) === Boolean(user.isDemo) &&
+        ((user.guardianId && a.id === user.guardianId) ||
+         (user.guardianCode && a.guardianCode && a.guardianCode.toUpperCase() === user.guardianCode.toUpperCase()))
+      ) || null;
+    }
+
+    const rawPhone = user.guardianPhone || linkedGuardian?.phone || user.emergencyContactPhone || '';
+    const phone = safeTel(rawPhone);
+    const name = user.guardianName || linkedGuardian?.name || 'Parent / Guardian';
+    return { name, rawPhone, phone };
+  },
+
+  buildSmsUri(active = null, customBodyText = null) {
+    const { phone } = this.resolveGuardianContact();
     const body = encodeURIComponent(customBodyText || this.buildOverdueSmsText(active));
-    return target ? `sms:${target}?body=${body}` : `sms:?body=${body}`;
+    return phone ? `sms:${phone}?body=${body}` : `sms:?body=${body}`;
   },
 
   buildHikeStartSmsText(active = null) {
