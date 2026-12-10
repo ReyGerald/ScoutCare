@@ -188,13 +188,31 @@ const AuthVM = {
             </div>
             ${r === 'scout' ? `
               <div class="form-group">
-                <label class="form-label" for="reg-guardian-code">Guardian Linking Code</label>
-                <input type="text" id="reg-guardian-code" class="input-field" placeholder="e.g. BSP-1014 (optional)">
+                <label class="form-label" for="reg-recovery-pin">4–6 Digit Recovery PIN (Optional)</label>
+                <input type="password" inputmode="numeric" pattern="\\d{4,6}" id="reg-recovery-pin" class="input-field" minlength="4" maxlength="6" placeholder="e.g. 2468">
               </div>
             ` : `
               <div class="form-group">
                 <label class="form-label" for="reg-role-pin">${r === 'guardian' ? 'Guardian PIN (4–6 digits) *' : 'Leader PIN (4–6 digits) *'}</label>
                 <input type="password" inputmode="numeric" pattern="\\d{4,6}" id="reg-role-pin" class="input-field" required minlength="4" maxlength="6" placeholder="e.g. 2468">
+              </div>
+            `}
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="reg-troop-code">${r === 'leader' ? 'Troop Join Code (Share w/ Scouts)' : 'Troop Join Code (Optional)'}</label>
+              <input type="text" id="reg-troop-code" class="input-field" placeholder="e.g. TROOP101-BOHOL">
+            </div>
+            ${r === 'scout' ? `
+              <div class="form-group">
+                <label class="form-label" for="reg-guardian-code">Guardian Linking Code</label>
+                <input type="text" id="reg-guardian-code" class="input-field" placeholder="e.g. BSP-1014 (optional)">
+              </div>
+            ` : `
+              <div class="form-group">
+                <label class="form-label" style="opacity:0.8;">Account Safety</label>
+                <div class="text-muted" style="font-size:0.75rem; padding-top:0.35rem;">PIN protected locally on this device.</div>
               </div>
             `}
           </div>
@@ -212,7 +230,7 @@ const AuthVM = {
             </div>
           ` : ''}
 
-          <button type="submit" class="btn btn-primary btn-lg w-100">✅ Create Account & Start Offline</button>
+          <button type="submit" class="btn btn-primary btn-lg w-100">✅ Create Account & Open App</button>
         </form>
       </div>
     `;
@@ -249,9 +267,11 @@ const AuthVM = {
         email: document.getElementById('reg-email')?.value,
         phone: document.getElementById('reg-phone')?.value,
         troop: document.getElementById('reg-troop')?.value,
+        troopCode: document.getElementById('reg-troop-code')?.value || '',
         council: document.getElementById('reg-council')?.value,
         password: document.getElementById('reg-password')?.value,
-        rolePin: document.getElementById('reg-role-pin')?.value || document.getElementById('reg-password')?.value,
+        rolePin: document.getElementById('reg-role-pin')?.value || '',
+        recoveryPin: document.getElementById('reg-recovery-pin')?.value || '',
         guardianCode: document.getElementById('reg-guardian-code')?.value || '',
         guardianName: document.getElementById('reg-guardian-name')?.value || '',
         guardianPhone: document.getElementById('reg-guardian-phone')?.value || ''
@@ -322,10 +342,12 @@ const AuthVM = {
     const errEl = document.getElementById('pin-gate-error');
     const pin = input ? input.value.trim() : '';
 
-    const ok = await window.AuthService.verifyPinForRole(roleRequired, pin);
-    if (!ok) {
+    const res = await window.AuthService.verifyPinForRole(roleRequired, pin);
+    if (res !== true) {
       if (errEl) {
-        errEl.textContent = '❌ Invalid PIN. Please try again.';
+        errEl.textContent = (res && res.lockedSec)
+          ? `🔒 Too many wrong attempts. Wait ${res.lockedSec}s before trying again.`
+          : '❌ Invalid PIN. Please try again.';
         errEl.style.display = 'block';
       }
       if (input) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scoutcare-ph-v9';
+const CACHE_NAME = 'scoutcare-ph-v10';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

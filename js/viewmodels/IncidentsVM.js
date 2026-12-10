@@ -59,17 +59,22 @@ const IncidentsVM = {
                 <strong>🩹 First Aid Applied:</strong>
                 <p>${esc(r.firstAidApplied)}</p>
               </div>
-              <p><strong>Parent Notified:</strong> ${r.parentNotified ? `✅ Yes (${esc(r.parentContactTime || 'Logged')})` : '❌ Pending'}</p>
+              <p><strong>Parent Notified:</strong> ${r.parentNotified ? `✅ Yes (${esc(r.parentContactTime || 'Logged')})` : '❌ Pending'} ${r.smsStatus ? `• SMS: <strong>${esc(r.smsStatus)}</strong>` : ''}</p>
               <p><strong>Outcome:</strong> ${esc(r.outcome)}</p>
               <p><strong>Leader Approval:</strong> ${r.approved ? `<span class="status-pill status-ok">✅ Approved by ${esc(r.approvedBy)} (${esc(r.approvedAt)})</span>` : `<span class="status-pill status-low">⏳ Pending Leader Approval</span>`}</p>
+              ${r.parentAck ? `<p><strong>Parent Review:</strong> <span class="status-pill status-ok">🛡️ Reviewed by ${esc(r.parentAckBy)} (${esc(r.parentAckAt)})</span></p>` : ''}
             </div>
 
             <div class="inc-card-footer">
               ${!r.approved ? `
                 <button class="btn btn-sm btn-primary" onclick="IncidentsVM.approveReport('${esc(r.id)}')">🧭 Approve Report</button>
               ` : ''}
+              ${!r.parentAck ? `
+                <button class="btn btn-sm btn-outline" onclick="IncidentsVM.acknowledgeIncident('${esc(r.id)}')">🛡️ Parent Reviewed</button>
+              ` : ''}
+              <button class="btn btn-sm btn-outline-light" onclick="IncidentsVM.openParentSmsModal('${esc(r.id)}')">📲 SMS Guardian</button>
               <button class="btn btn-sm btn-outline" onclick="window.print()">🖨️ Print</button>
-              <button class="btn btn-sm btn-outline" onclick="IncidentsVM.exportSingleReport('${esc(r.id)}')">📤 Export TXT</button>
+              <button class="btn btn-sm btn-outline" onclick="IncidentsVM.exportSingleReport('${esc(r.id)}')">📤 TXT</button>
             </div>
           </div>
         `;
@@ -210,6 +215,54 @@ const IncidentsVM = {
       return;
     }
     runApprove();
+  },
+
+  acknowledgeIncident(id) {
+    const run = () => {
+      const current = window.scoutState.getState().currentUser;
+      window.scoutState.acknowledgeIncidentReport(id, current?.guardianName || current?.name || 'Parent / Guardian');
+      if (window.App) window.App.showToast('🛡️ Marked Reviewed by Parent.', 'success');
+    };
+    if (window.AuthService && !window.AuthService.isPinUnlocked('guardian') && (window.scoutState.getState().settings?.pinLockEnabled !== false)) {
+      window.AuthService.requirePin('guardian', 'Parent Review of Incident', run);
+      return;
+    }
+    run();
+  },
+
+  openParentSmsModal(id) {
+    const r = (window.scoutState.getState().incidentReports || []).find(i => i.id === id);
+    if (!r) return;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
+    const user = window.scoutState.getState().currentUser || {};
+    const phone = safeTel(user.guardianPhone || '09655433');
+    const smsText = `SCOUTCARE PH PARENT UPDATE: ${r.scoutName} received first aid for ${r.incidentType} (${r.severity}) at ${r.location} (${r.incidentDate}). Treatment: ${r.firstAidApplied}. Status: ${r.outcome}`;
+    const smsHref = phone ? `sms:${phone}?body=${encodeURIComponent(smsText)}` : `sms:?body=${encodeURIComponent(smsText)}`;
+
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="incident-sms-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>📲 Notify Parent / Guardian (SMS)</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('incident-sms-modal')?.remove()">✕</button>
+          </div>
+          <p class="text-muted" style="font-size:0.8rem; margin-bottom:0.5rem;">Pre-filled SMS template (Current status: <strong>${esc(r.smsStatus || 'Pending')}</strong>):</p>
+          <textarea class="input-field" rows="3" readonly>${esc(smsText)}</textarea>
+          <div style="margin-top:0.65rem; display:flex; gap:6px; flex-wrap:wrap;">
+            <a class="btn btn-sm btn-primary" href="${smsHref}" onclick="IncidentsVM.setSmsState('${esc(id)}','Pending')">📱 Open SMS App</a>
+            <button class="btn btn-sm btn-success" onclick="IncidentsVM.setSmsState('${esc(id)}','Sent')">✅ Confirm Sent</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="IncidentsVM.setSmsState('${esc(id)}','Failed')">❌ Failed</button>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  setSmsState(id, status) {
+    window.scoutState.updateIncidentSmsStatus(id, status);
+    document.getElementById('incident-sms-modal')?.remove();
+    if (window.App) window.App.showToast(`SMS status saved: ${status}`, status === 'Sent' ? 'success' : 'info');
   },
 
   exportSingleReport(id) {

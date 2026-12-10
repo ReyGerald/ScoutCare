@@ -79,23 +79,93 @@ const TrailService = {
             lat: Number(pos.coords.latitude.toFixed(6)),
             lng: Number(pos.coords.longitude.toFixed(6)),
             accuracy: Math.round(pos.coords.accuracy || 0),
+            altitude: pos.coords.altitude !== null && pos.coords.altitude !== undefined ? Math.round(pos.coords.altitude) : null,
             source: 'gps'
           });
         },
         () => {
           clearTimeout(guard);
-          done({ lat: Number(fb.lat), lng: Number(fb.lng), accuracy: null, source: 'offline-estimate' });
+          done({ lat: Number(fb.lat), lng: Number(fb.lng), accuracy: null, altitude: null, source: 'offline-estimate' });
         },
         { enableHighAccuracy: true, timeout: 4000, maximumAge: 15000 }
       );
     });
   },
 
+  async getBatteryStatus() {
+    if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
+      try {
+        const b = await navigator.getBattery();
+        return {
+          supported: true,
+          pct: Math.round((b.level || 0) * 100),
+          charging: Boolean(b.charging)
+        };
+      } catch (_) {}
+    }
+    return { supported: false, pct: null, charging: false };
+  },
+
+  computeElevationGain(points) {
+    if (!Array.isArray(points) || points.length < 2) return 0;
+    let gain = 0;
+    for (let i = 1; i < points.length; i++) {
+      const prev = points[i - 1]?.altitude;
+      const cur = points[i]?.altitude;
+      if (Number.isFinite(prev) && Number.isFinite(cur) && cur > prev) {
+        gain += (cur - prev);
+      }
+    }
+    return Math.round(gain);
+  },
+
+  async fetchTrailWeather(lat, lng) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { online: false, message: 'Offline — Live weather unavailable without internet. Rely on PAGASA camp advisory.' };
+    }
+    if (typeof fetch !== 'function') {
+      return { online: false, message: 'Offline — Weather check unavailable.' };
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m,precipitation,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FManila`;
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error('Weather service unavailable');
+      const data = await res.json();
+      const cur = data.current || {};
+      const tempC = Math.round(Number(cur.temperature_2m || 28));
+      const windKmh = Math.round(Number(cur.wind_speed_10m || 0));
+      const rainMm = Number(cur.precipitation || 0);
+      const code = Number(cur.weather_code || 0);
+      const maxRainProb = Array.isArray(data.hourly?.precipitation_probability)
+        ? Math.max(...data.hourly.precipitation_probability.slice(0, 12))
+        : 0;
+      const severe = code >= 80 || windKmh >= 35 || rainMm >= 5 || maxRainProb >= 70;
+      const label = code >= 95 ? '⛈️ Thunderstorm Risk' : code >= 61 ? '🌧️ Rain Showers' : code >= 45 ? '🌫️ Fog / Mist' : code >= 2 ? '⛅ Partly Cloudy' : '☀️ Clear / Fair';
+      return {
+        online: true,
+        tempC,
+        windKmh,
+        rainMm,
+        maxRainProb,
+        label,
+        severe,
+        checkedAt: this.getManilaNow().timestamp,
+        warning: severe ? '⚠️ Severe rain/wind risk detected. Review PAGASA advisories before departure!' : ''
+      };
+    } catch (_) {
+      if (timer) clearTimeout(timer);
+      return { online: false, message: 'Offline / Poor signal — Could not fetch live forecast.' };
+    }
+  },
+
   async startHike(config) {
     const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
     const { nowMs, date, time } = this.getManilaNow();
 
-    let baseCoordinates = { lat: 9.6500, lng: 123.8500 };
+    let plannedDestCoords = { lat: 9.6500, lng: 123.8500 };
     let trailName = clean(config.trailName || '', 120);
     let barangay = clean(config.barangay || '', 80);
     let municipality = clean(config.municipality || '', 80);
@@ -110,7 +180,7 @@ const TrailService = {
         municipality = dest.municipality;
         province = dest.province;
         barangay = barangay || 'Main Trailhead';
-        baseCoordinates = { ...dest.coordinates };
+        plannedDestCoords = { ...dest.coordinates };
         nearestHospital = `${dest.medical?.nearestHospital || ''} (${dest.medical?.distanceKm || '?'} km)`;
         mdrrmoContact = dest.medical?.mdrrmoContact || '';
       }
@@ -129,14 +199,15 @@ const TrailService = {
       const [rh, rm] = expectedReturnStr.split(':').map(Number);
       const [ch, cm] = time.split(':').map(Number);
       let diffMins = (rh * 60 + rm) - (ch * 60 + cm);
-      if (diffMins <= 0) diffMins += 24 * 60; // next day if time already passed today
+      if (diffMins <= 0) diffMins += 24 * 60;
       expectedReturnAt = nowMs + diffMins * 60 * 1000;
     } else {
       const expPh = new Date(expectedReturnAt + 8 * 60 * 60 * 1000);
       expectedReturnStr = expPh.toISOString().slice(11, 16);
     }
 
-    const startCoords = await this.captureCoordinates(baseCoordinates);
+    const startCoords = await this.captureCoordinates(plannedDestCoords);
+    const bat = await this.getBatteryStatus();
     const activeHike = {
       id: 'hike-' + nowMs,
       trailId: config.trailId || null,
@@ -149,13 +220,22 @@ const TrailService = {
       companions,
       nearestHospital,
       mdrrmoContact,
+      plannedDestination: {
+        name: trailName,
+        lat: Number(plannedDestCoords.lat),
+        lng: Number(plannedDestCoords.lng)
+      },
       baseCoordinates: { lat: startCoords.lat, lng: startCoords.lng },
+      lastBatteryPct: bat.pct,
       startedAtMs: nowMs,
       startDate: date,
       startTime: time,
       expectedReturnAt,
       expectedReturnStr,
+      overdueAlerted: false,
+      smsStatus: 'Pending',
       gpsTrackingActive: true,
+      referenceTrack: Array.isArray(config.referenceTrack) ? config.referenceTrack : [],
       statusLogs: [
         {
           status: 'Started Trailhead',
@@ -164,6 +244,7 @@ const TrailService = {
           lat: startCoords.lat,
           lng: startCoords.lng,
           accuracy: startCoords.accuracy,
+          altitude: startCoords.altitude || null,
           notes: `Hike started (${companions})`
         }
       ],
@@ -172,6 +253,7 @@ const TrailService = {
           lat: startCoords.lat,
           lng: startCoords.lng,
           accuracy: startCoords.accuracy,
+          altitude: startCoords.altitude || null,
           timestamp: `${date} ${time}`
         }
       ],
@@ -231,12 +313,15 @@ const TrailService = {
     const active = window.scoutState.getState().activeHike;
     if (!active) return null;
     const coords = await this.captureCoordinates();
+    const bat = await this.getBatteryStatus();
+    if (bat.supported) active.lastBatteryPct = bat.pct;
     const { timestamp } = this.getManilaNow();
     active.breadcrumbs = active.breadcrumbs || [];
     active.breadcrumbs.push({
       lat: coords.lat,
       lng: coords.lng,
       accuracy: coords.accuracy,
+      altitude: coords.altitude || null,
       timestamp
     });
     window.scoutState.updateTrailData(active, undefined);
@@ -253,6 +338,8 @@ const TrailService = {
         return;
       }
       const coords = await this.captureCoordinates();
+      const bat = await this.getBatteryStatus();
+      if (bat.supported) active.lastBatteryPct = bat.pct;
       const { timestamp } = this.getManilaNow();
       if (this._appendBreadcrumbIfMoved(active, coords, timestamp)) {
         window.scoutState.updateTrailData(active, undefined);
@@ -360,13 +447,47 @@ const TrailService = {
     ].join('\n');
   },
 
-  buildSmsUri(active = null) {
+  buildSmsUri(active = null, customBodyText = null) {
     const state = window.scoutState?.getState() || {};
     const user = state.currentUser || {};
     const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
     const target = safeTel(user.guardianPhone || user.emergencyContactPhone || user.phone || '');
-    const body = encodeURIComponent(this.buildOverdueSmsText(active));
+    const body = encodeURIComponent(customBodyText || this.buildOverdueSmsText(active));
     return target ? `sms:${target}?body=${body}` : `sms:?body=${body}`;
+  },
+
+  buildHikeStartSmsText(active = null) {
+    const hike = active || window.scoutState?.getState()?.activeHike;
+    const state = window.scoutState?.getState() || {};
+    const user = state.currentUser || {};
+    const lastPt = hike?.breadcrumbs?.slice(-1)[0] || hike?.baseCoordinates || { lat: 0, lng: 0 };
+    return `SCOUTCARE PH HIKE START: ${user.name || 'Scout'} started "${hike?.trailName || 'Trail'}" (${hike?.municipality || ''}, ${hike?.province || ''}) with ${hike?.companions || 'Patrol'}. Expected back: ${hike?.expectedReturnStr || 'N/A'}. Start GPS: ${lastPt.lat}, ${lastPt.lng}.`;
+  },
+
+  buildSafeReturnSmsText(lastTrail = null) {
+    const t = lastTrail || window.scoutState?.getState()?.completedTrails?.[0];
+    const user = window.scoutState?.getState()?.currentUser || {};
+    return `SCOUTCARE PH SAFE RETURN: ${user.name || 'Scout'} is SAFELY BACK from "${t?.trailName || 'trail'}" at ${this.getManilaNow().timestamp} PH. Distance: ${t?.distanceKm ?? 0} km (${t?.durationHours ?? 0} hrs).`;
+  },
+
+  discardActiveHike() {
+    this.stopGpsTracking();
+    window.scoutState.updateTrailData(null, undefined);
+    return true;
+  },
+
+  markOverdueAlerted() {
+    const active = window.scoutState?.getState()?.activeHike;
+    if (!active || active.overdueAlerted) return;
+    active.overdueAlerted = true;
+    window.scoutState.updateTrailData(active, undefined);
+  },
+
+  setHikeSmsStatus(status) {
+    const active = window.scoutState?.getState()?.activeHike;
+    if (!active) return;
+    active.smsStatus = status || 'Unknown';
+    window.scoutState.updateTrailData(active, undefined);
   },
 
   async completeActiveHike(finalNotes = '', overrideDistanceKm = null) {
@@ -386,16 +507,20 @@ const TrailService = {
       lat: coords.lat,
       lng: coords.lng,
       accuracy: coords.accuracy,
+      altitude: coords.altitude || null,
       notes: clean(finalNotes, 180) || 'Returned safely from trail'
     });
     this._appendBreadcrumbIfMoved(active, coords, `${date} ${time}`);
 
+    // BUG 5 FIXED: Never invent fake distance from plannedHours * 1.4! Preserve actual GPS distance or explicit user entry.
     const gpsDistanceKm = this.computePathDistanceKm(active.breadcrumbs);
-    const distanceKm = Number.isFinite(overrideDistanceKm) && overrideDistanceKm > 0
-      ? Number(overrideDistanceKm)
-      : Math.max(gpsDistanceKm, Number((active.plannedHours * 1.4).toFixed(1)));
+    const parsedOverride = overrideDistanceKm !== null && overrideDistanceKm !== '' ? Number(overrideDistanceKm) : null;
+    const distanceKm = parsedOverride !== null && Number.isFinite(parsedOverride) && parsedOverride >= 0
+      ? Number(parsedOverride.toFixed(2))
+      : gpsDistanceKm;
 
     const elapsedHrs = Math.max(0.1, Number(((nowMs - (active.startedAtMs || nowMs)) / 3600000).toFixed(2)));
+    const elevationGainM = this.computeElevationGain(active.breadcrumbs);
 
     const completedRecord = {
       id: active.id,
@@ -406,11 +531,15 @@ const TrailService = {
       date: active.startDate || date,
       durationHours: elapsedHrs,
       distanceKm,
+      gpsRecordedKm: gpsDistanceKm,
+      elevationGainM,
       difficulty: active.difficulty || 'Moderate',
       companions: active.companions || '',
       notes: clean(finalNotes, 200) || active.statusLogs.map(s => s.notes).filter(Boolean).slice(-1)[0] || '',
       waypointCount: (active.waypoints || []).length,
       breadcrumbCount: (active.breadcrumbs || []).length,
+      breadcrumbs: active.breadcrumbs || [],
+      waypoints: active.waypoints || [],
       statusLogs: active.statusLogs
     };
 
@@ -418,6 +547,62 @@ const TrailService = {
     const list = [completedRecord, ...(state.completedTrails || [])];
     window.scoutState.updateTrailData(null, list);
     return completedRecord;
+  },
+
+  buildGpxXml(trail) {
+    if (!trail) return '';
+    const escXml = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const pts = (trail.breadcrumbs || []).map(p =>
+      `      <trkpt lat="${p.lat}" lon="${p.lng}">${Number.isFinite(p.altitude) ? `<ele>${p.altitude}</ele>` : ''}</trkpt>`
+    ).join('\n');
+    const wpts = (trail.waypoints || []).map(w =>
+      `  <wpt lat="${w.lat}" lon="${w.lng}"><name>${escXml(w.type)}</name><desc>${escXml(w.notes || '')}</desc></wpt>`
+    ).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="ScoutCare PH v1.5.0" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${escXml(trail.trailName || 'ScoutCare Trail')}</name></metadata>
+${wpts}
+  <trk>
+    <name>${escXml(trail.trailName || 'ScoutCare Track')}</name>
+    <trkseg>
+${pts}
+    </trkseg>
+  </trk>
+</gpx>`;
+  },
+
+  exportGpx(trail = null) {
+    const target = trail || window.scoutState?.getState()?.activeHike || window.scoutState?.getState()?.completedTrails?.[0];
+    if (!target) return false;
+    const xml = this.buildGpxXml(target);
+    const blob = new Blob([xml], { type: 'application/gpx+xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ScoutCare_${String(target.trailName || 'trail').replace(/[^a-z0-9]+/gi, '_')}.gpx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  },
+
+  importGpxText(xmlText) {
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const str = String(xmlText || '');
+    const pts = [];
+    const regex = /<trkpt\s+[^>]*lat=["']([-+]?\d+(?:\.\d+)?)["'][^>]*lon=["']([-+]?\d+(?:\.\d+)?)["']/gi;
+    let m;
+    while ((m = regex.exec(str)) !== null && pts.length < 500) {
+      const lat = Number(m[1]);
+      const lng = Number(m[2]);
+      if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        pts.push({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
+      }
+    }
+    const nameMatch = str.match(/<name>([\s\S]*?)<\/name>/i);
+    const name = clean(nameMatch ? nameMatch[1].replace(/<[^>]+>/g, '') : 'Imported GPX Route', 100);
+    return { name, points: pts };
   },
 
   getSummaryStats() {

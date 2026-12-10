@@ -195,7 +195,16 @@ const TestSuite = {
       const dist = window.TrailService.haversineKm(9.6496, 123.8548, 9.7082, 124.1225);
       const hasFlow = window.TrailService.STATUS_FLOW.length === 6 && window.TrailService.WAYPOINT_TYPES.length === 6;
       const stats = window.TrailService.getSummaryStats();
-      this.assert('Trail Logbook: 6 status steps, 6 waypoint presets & Haversine calc valid', dist > 20 && dist < 45 && hasFlow && stats.totalHikes >= 0, `Tagbilaran->Bilar=${dist.toFixed(1)} km`);
+      const gpx = window.TrailService.buildGpxXml({ trailName: 'GPX Check', breadcrumbs: [{ lat: 9.7, lng: 124.1 }, { lat: 9.71, lng: 124.11 }], waypoints: [] });
+      const parsedGpx = window.TrailService.importGpxText(gpx);
+      this.assert('Trail Logbook & GPX: Status flow, Haversine calc & GPX round-trip valid', dist > 20 && dist < 45 && hasFlow && stats.totalHikes >= 0 && parsedGpx.points.length === 2, `GPX pts=${parsedGpx.points.length}`);
+    }
+
+    if (window.AuthService && window.scoutState) {
+      const st = window.scoutState.getState();
+      const hasConsentObj = Boolean(st.campConsent && typeof st.campConsent === 'object');
+      const hasLostObj = Boolean(st.lostScoutMode && typeof st.lostScoutMode === 'object');
+      this.assert('3-Role Consent & Lost Scout: State schema & rate-limit helpers ready', hasConsentObj && hasLostObj && typeof window.AuthService.getPinCooldownRemainingSec === 'function', 'Schema verified');
     }
   },
 

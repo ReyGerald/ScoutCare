@@ -386,6 +386,7 @@ const ProfileVM = {
         </div>
 
         <div class="backup-actions-grid" style="margin-top:0.8rem;">
+          <button class="btn btn-outline" onclick="ProfileVM.openAuditLogModal()">📜 View Security Audit Log</button>
           <button class="btn btn-outline" onclick="if(window.AuthService){AuthService.lockPins();App.showToast('PIN sessions re-locked.','info');}">🔒 Lock Verified PINs Now</button>
           <button class="btn btn-outline" onclick="App.logoutAccount()">🚪 ${window.I18n ? window.I18n.t('logout') : 'Log Out / Switch'}</button>
           <button class="btn btn-outline-danger" onclick="ProfileVM.confirmDeleteAccount()">🗑️ Delete This Account</button>
@@ -425,6 +426,70 @@ const ProfileVM = {
 
   APK_DOWNLOAD_URL: 'https://github.com/ReyGerald/ScoutCare/releases/latest/download/ScoutCare-PH.apk',
   RELEASES_URL: 'https://github.com/ReyGerald/ScoutCare/releases',
+
+  openConsentQrModal() {
+    const state = window.scoutState.getState();
+    const user = state.currentUser || {};
+    const c = state.campConsent || {};
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const hasMeds = (state.medicines || []).filter(m => m.active).length > 0;
+    const phToday = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().split('T')[0];
+    const isExpired = c.expiresAt ? (phToday > c.expiresAt) : false;
+    const isValid = Boolean(c.approved && !c.revoked && !isExpired);
+
+    // Privacy check: NEVER include private medicine drug names in Consent QR!
+    const payload = `CONSENT|${user.name}|BLOOD:${user.bloodType || 'N/A'}|ALL:${user.allergies || 'None'}|MEDS:${hasMeds ? 'YES' : 'NO'}|SOS:${user.guardianPhone || user.phone || '911'}|EXP:${c.expiresAt || 'UNSIGNED'}|SIG:${c.consentCode || 'NONE'}`;
+    const svg = window.OfflineQR ? window.OfflineQR.toSvg(payload, 160) : '';
+
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="consent-qr-modal">
+        <div class="modal-card glass-modal" style="text-align:center;">
+          <div class="modal-header">
+            <h3>🛡️ Camp Consent QR Pass</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('consent-qr-modal')?.remove()">✕</button>
+          </div>
+          <span class="status-pill ${isValid ? 'status-ok' : 'status-missing'}">
+            ${c.revoked ? '❌ REVOKED' : isExpired ? '⚠️ EXPIRED' : isValid ? '✅ APPROVED BY GUARDIAN' : '⏳ AWAITING GUARDIAN PIN'}
+          </span>
+          <p class="text-muted" style="font-size:0.78rem; margin:0.4rem 0;">
+            ${esc(c.campTitle || state.campoutInfo?.title || 'Scout Campout')} • Expires: ${esc(c.expiresAt || 'Unsigned')}<br>
+            ${c.leaderCheckedIn ? `🧭 Checked In by ${esc(c.leaderCheckedInBy)} (${esc(c.leaderCheckedInAt)})` : 'Private prescription names are never exposed on this QR.'}
+          </p>
+          <div style="background:#FFF; display:inline-block; padding:8px; border-radius:10px; margin:0.35rem auto;">${svg}</div>
+          <div class="modal-footer" style="justify-content:center; flex-wrap:wrap;">
+            ${!isValid ? `<button class="btn btn-sm btn-primary" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleSignConsent()">✍️ Sign w/ Guardian PIN</button>` : `<button class="btn btn-sm btn-outline-danger" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleRevokeConsent()">Revoke</button>`}
+            <button class="btn btn-sm btn-outline" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleLeaderCheckIn()">🧭 Leader Check-In</button>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openAuditLogModal() {
+    const logs = window.AuthService ? window.AuthService.getAuditLog() : [];
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="audit-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>📜 Security & Activity Log</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('audit-modal')?.remove()">✕</button>
+          </div>
+          <div style="max-height:220px; overflow-y:auto;">
+            ${logs.length === 0 ? '<p class="text-muted">No security events recorded yet.</p>' : logs.map(l => `
+              <div class="trail-timeline-row" style="margin-bottom:6px;">
+                <strong>${esc(l.type)}</strong> — <small>${esc(l.actor)}</small><br>
+                <small class="text-muted">${esc(l.details)} • ${esc(l.timestamp.slice(0, 16).replace('T', ' '))}</small>
+              </div>
+            `).join('')}
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" onclick="document.getElementById('audit-modal')?.remove()">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+  },
 
   openApkQrModal() {
     const svg = window.OfflineQR ? window.OfflineQR.toSvg(this.APK_DOWNLOAD_URL, 170) : '';

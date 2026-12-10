@@ -53,9 +53,9 @@
 - **ENG ↔ FIL Toggle**: Instant switching between English and Filipino/Tagalog across key navigation and safety warnings.
 - **Android Mobile Compatibility**: Native full-viewport layout on phones (`320px–520px`), `44px+` touch targets, `15px+` readable typography, and zero horizontal overflow.
 
-### 9. 🔐 Offline-First Multi-Account & Trail Logbook (v1.4.0)
-- **Register & Sign In Offline**: SHA-256 hashed Scout, Parent/Guardian, and Scout Leader accounts with complete per-user vault isolation, `"Try Sample Troop 101 Demo"`, and Guardian/Leader PIN gates protecting medical schedules, emergency contacts, troop roster, and incident approvals.
-- **Trail Logbook ("Where the Trail I Go")**: Start existing or custom trails offline, record GPS breadcrumbs on an offline trail SVG canvas, tag waypoints (*River Crossing, Water Source, Dangerous Cliff, Last Signal, Emergency Shelter*), monitor expected return time with pre-filled SOS SMS alerts, and export completed hikes as CSV/Print reports.
+### 9. 🔐 Friendly 6-Tab Ecosystem, Multi-Account Auth & Trail Logbook (v1.5.0)
+- **Role-Aware Design & Register/Login**: 6 clean mobile tabs (`Home | Explore | First Aid | Kit | Meds | Profile`), SHA-256 hashed Scout/Guardian/Leader accounts with complete per-user data separation, Troop Join Codes, Recovery PINs, rate-limited PIN locks, and 3-Way Camp Consent QR.
+- **Explore Hub (Visayas Map + "Where the Trail I Go")**: Switch smoothly between 78 Visayas campsites and active GPS trail recording, Lost Scout Mode, online Open-Meteo weather advisories, GPX import/export, labeled offline SVG route maps, overdue return alerts, and parent SMS workflows.
 
 ---
 

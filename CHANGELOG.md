@@ -2,6 +2,20 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.5.0] - Friendly 6-Tab Redesign, Bug Fixes & 3-Role Safety Ecosystem
+### Added
+- **Friendly 6-Tab Navigation & Role-Aware Dashboard (`index.html`, `app.js`, `DashboardVM.js`):** Consolidated mobile navigation into 6 comfortable tabs (`Home | Explore | First Aid | Kit | Meds | Profile`) merging Map & Trail Logbook under `Explore`; simplified Home with role-specific Scout, Guardian (multi-Scout switcher), and Leader overviews plus one compact Camp Readiness card.
+- **3-Way Camp Consent & Expiring Offline Consent QR (`state.js`, `DashboardVM.js`, `ProfileVM.js`):** Guardians sign & revoke camp consent with PIN verification generating an offline Consent QR (`MEDS:YES/NO` only — never exposing private medicine names), and Leaders check Scouts in on the Troop Roster using Troop Join Codes.
+- **Lost Scout Mode, Confirmed SOS & SMS Status (`EmergencyVM.js`, `IncidentsVM.js`, `TrailVM.js`):** Added accidental-tap SOS confirmation, offline Lost Scout activation (capturing GPS, accuracy, and battery % via Battery API where supported) with Leader PIN resolution, pre-filled Start/Safe-Return/Incident SMS templates with honest `Pending / Sent / Failed` tracking, and Parent Acknowledgment on dose & incident logs.
+- **GPX Import/Export, Open-Meteo Trail Weather & Security Audit Log (`TrailService.js`, `TrailVM.js`, `AuthService.js`, `ProfileVM.js`):** Added `.gpx` export/import, Planned vs. Actual GPS markers + labeled waypoints/legend on offline SVG map, live Open-Meteo weather warnings when online (honest offline message otherwise), 5-attempt PIN rate limiting, and local security activity logs.
+
+### Fixed
+- **Custom Troop Leader PIN Isolation (`AuthService.js`):** Demo Leader PIN (`1936`) can no longer unlock custom non-demo troops.
+- **Complete Quartermaster PIN Guard (`KitVM.js`):** All Patrol Gear actions (`+`/`−` stock steppers, Borrow, Return, Add Gear, Condition update) now enforce Leader PIN.
+- **Scout Recovery PIN (`AuthVM.js`, `AuthService.js`):** Added optional 4–6 digit Recovery PIN during Scout registration for consistent numeric PIN prompts.
+- **Live 30s Overdue Return Timer (`TrailVM.js`):** Auto-refreshes hike countdown and triggers single non-duplicate overdue alerts/vibration even when returning from background.
+- **Accurate Trail Distance & Discard Action (`TrailService.js`, `TrailVM.js`):** Removed estimated `plannedHours × 1.4` km inflation in favor of a Confirm Safely Back dialog (true GPS km + editable distance + Discard Hike).
+
 ## [1.4.0] - Offline-First Multi-Account & Trail Logbook
 ### Added
 - **Offline Multi-Account Auth (`CryptoService.js`, `AuthService.js`, `AuthVM.js`):** Full registration and login for Scout, Parent/Guardian, and Scout Leader roles using Web Crypto **SHA-256** salted credential hashes (zero plain-text passwords/PINs stored), plus `"Try Sample Troop 101 Demo"` and offline Emergency SOS bypass.

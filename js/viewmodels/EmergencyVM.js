@@ -158,8 +158,14 @@ const EmergencyVM = {
         </div>
 
         <div class="distress-tools-row" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+          <button class="btn btn-danger" onclick="EmergencyVM.openSosConfirmModal()">
+            🆘 Trigger Confirmed SOS / Lost Scout Mode
+          </button>
           <button class="btn btn-primary" onclick="ProfileVM.openIceCard()">
             🪪 Open Printable Scout Medical + ICE QR Card
+          </button>
+          <button class="btn btn-outline-light" onclick="ProfileVM.openConsentQrModal()">
+            🛡️ Show Camp Consent QR Card
           </button>
           <button class="btn btn-warning" onclick="EmergencyVM.triggerWhistleDistress()">
             🔊 Sound 3 Whistle Blasts (Scout Distress Signal)
@@ -222,7 +228,89 @@ const EmergencyVM = {
           <li><strong>PGH Manila Emergency:</strong> (02) 8527-0000</li>
         </ul>
       </div>
+
+      ${this.renderLostScoutStatusBox()}
     `;
+  },
+
+  renderLostScoutStatusBox() {
+    const state = window.scoutState.getState();
+    const lost = state.lostScoutMode;
+    const events = state.emergencyEvents || [];
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    if ((!lost || !lost.active) && events.length === 0) return '';
+    return `
+      <div class="sos-solid-card" style="border:2px solid ${lost?.active ? '#FCA5A5' : 'rgba(255,255,255,0.2)'};">
+        <h3>🆘 Lost Scout & Local Emergency Log</h3>
+        ${lost && lost.active ? `
+          <p style="margin:4px 0;"><strong>ACTIVE since ${esc(lost.activatedAt)}</strong> • GPS: ${lost.lat ?? '?'}, ${lost.lng ?? '?'} ${lost.accuracy ? `(±${lost.accuracy}m)` : ''} ${Number.isFinite(lost.batteryPct) ? `• Battery: ${lost.batteryPct}%` : ''}</p>
+          <p class="text-muted"><small>Saved locally offline. On a single offline device, SMS notification requires clicking Send SOS SMS above — online automatic sync arrives in v1.7.</small></p>
+          <button class="btn btn-sm btn-success" style="margin-top:6px;" onclick="EmergencyVM.resolveLostScout()">🧭 Resolve Incident (Leader PIN)</button>
+        ` : `<p class="text-muted"><small>Last resolved by ${esc(lost?.resolvedBy || 'Leader')} at ${esc(lost?.resolvedAt || '')}.</small></p>`}
+      </div>
+    `;
+  },
+
+  openSosConfirmModal() {
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="sos-confirm-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>🚨 Confirm SOS / Lost Scout Mode</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('sos-confirm-modal')?.remove()">✕</button>
+          </div>
+          <p style="font-size:0.85rem; margin-bottom:0.55rem;">Captures latest GPS, timestamp & battery locally, flags Lost Scout Mode, and prepares emergency SOS SMS.</p>
+          <div class="form-group">
+            <label class="form-label" for="sos-note">Optional Situation Note</label>
+            <input type="text" id="sos-note" class="input-field" placeholder="e.g. Lost trail marker near ridge, minor sprain">
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('sos-confirm-modal')?.remove()">Cancel (Accidental Tap)</button>
+            <button type="button" class="btn btn-danger" onclick="EmergencyVM.activateLostScout()">🆘 Activate Emergency Log</button>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  async activateLostScout() {
+    const clean = window.Sanitizer ? window.Sanitizer.cleanText.bind(window.Sanitizer) : (s => String(s || '').trim());
+    const note = clean(document.getElementById('sos-note')?.value || '', 180);
+    document.getElementById('sos-confirm-modal')?.remove();
+
+    const coords = window.TrailService
+      ? await window.TrailService.captureCoordinates(this.currentCoords || undefined)
+      : { lat: this.currentCoords?.lat || null, lng: this.currentCoords?.lng || null, accuracy: this.currentCoords?.accuracy || null };
+    const bat = window.TrailService ? await window.TrailService.getBatteryStatus() : { pct: null };
+
+    window.scoutState.activateLostScoutMode({
+      lat: coords.lat,
+      lng: coords.lng,
+      accuracy: coords.accuracy,
+      batteryPct: bat.pct,
+      notes: note || 'Lost Scout Mode activated.'
+    });
+    if (coords.lat) {
+      this.currentCoords = { lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy || 0, altitude: 'N/A' };
+    }
+    if (window.AuthService) window.AuthService.logAuditEvent('LOST_SCOUT_ACTIVATED', `GPS ${coords.lat},${coords.lng}`);
+    if (window.App) window.App.showToast('🚨 Lost Scout event saved locally! Use Call 911 or SMS Location.', 'danger', 5000);
+    this.render();
+  },
+
+  resolveLostScout() {
+    const run = () => {
+      const user = window.scoutState.getState().currentUser;
+      window.scoutState.resolveLostScoutMode(user?.name || 'Scout Leader');
+      if (window.AuthService) window.AuthService.logAuditEvent('LOST_SCOUT_RESOLVED', 'Leader resolved Lost Scout emergency');
+      if (window.App) window.App.showToast('✅ Lost Scout Mode resolved by Leader.', 'success');
+      this.render();
+    };
+    if (window.AuthService && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Resolve Lost Scout Incident', run);
+      return;
+    }
+    run();
   },
 
   triggerWhistleDistress() {

@@ -1528,10 +1528,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* 7-item Mobile Bottom Nav Fit (320px -> 767px incl. Infinix GT 20 Pro) */
-.bottom-nav-item { flex: 1 1 0; min-width: 0; padding: 0.35rem 2px; min-height: 48px; }
-.bottom-nav-item .nav-icon { font-size: 1.2rem; }
-.bottom-nav-item .nav-label { font-size: 0.62rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* 6-item Spacious Mobile Bottom Nav Fit (320px -> 767px incl. Infinix GT 20 Pro) */
+.bottom-nav-item { flex: 1 1 0; min-width: 0; padding: 0.38rem 3px; min-height: 50px; }
+.bottom-nav-item .nav-icon { font-size: 1.3rem; }
+.bottom-nav-item .nav-label { font-size: 0.68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* Default: Full Responsive Native App Below 1024px (Mobile & Tablet) */
 @media (max-width: 1023px) {
@@ -1697,7 +1697,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
 
   .device-frame.fullscreen-mode .dashboard-metrics-grid {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 
   /* Map + Destination Details Side-by-Side on Desktop */
@@ -2238,4 +2238,48 @@ body.auth-locked .desktop-sidebar {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+}
+
+/* v1.5.0: Explore Switcher, Consent Pills & Offline Trail Map Legend */
+.explore-mode-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.consent-3way-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.consent-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.consent-pill.ok {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10B981;
+  color: #6EE7B7;
+}
+
+[data-theme="light"] .consent-pill { color: #475569; }
+[data-theme="light"] .consent-pill.ok { color: #065F46; background: rgba(5, 150, 105, 0.14); }
+
+.trail-svg-legend {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(6, 28, 22, 0.9);
+  color: #E2E8F0;
+  font-size: 0.72rem;
 }

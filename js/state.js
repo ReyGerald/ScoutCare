@@ -89,6 +89,7 @@ const DEFAULT_STATE = {
     phone: '09957749782',
     role: 'scout', // 'scout' | 'guardian' | 'leader'
     troop: 'Troop 101-BSP, Tagbilaran City Council',
+    troopCode: 'TROOP101-BOHOL',
     patrol: 'Kalayaan Patrol',
     rank: 'Scout Candidate',
     guardianId: 'guardian-1',
@@ -840,6 +841,31 @@ const DEFAULT_STATE = {
     privacyMode: 'strict'
   },
   activeHike: null,
+  campConsent: {
+    campTitle: 'Tanay Sierra Madre Weekend Camp',
+    campDate: '2026-12-06',
+    approved: false,
+    signedBy: '',
+    signedAt: '',
+    expiresAt: '',
+    revoked: false,
+    consentCode: '',
+    leaderCheckedIn: false,
+    leaderCheckedInBy: '',
+    leaderCheckedInAt: ''
+  },
+  lostScoutMode: {
+    active: false,
+    activatedAt: '',
+    lat: null,
+    lng: null,
+    accuracy: null,
+    batteryPct: null,
+    notes: '',
+    resolvedBy: '',
+    resolvedAt: ''
+  },
+  emergencyEvents: [],
   completedTrails: [
     {
       id: 'trail-demo-1',
@@ -917,6 +943,7 @@ class StateManager {
       phone: account.phone || '',
       role: account.role || 'scout',
       troop: account.troop || 'Troop 101-BSP',
+      troopCode: account.troopCode || '',
       council: account.council || 'Bohol Council',
       patrol: account.patrol || 'Kalayaan Patrol',
       rank: account.rank || 'Scout',
@@ -938,7 +965,7 @@ class StateManager {
     const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
     const userObj = this._buildUserCopy(account);
     const publicUsers = window.AuthService
-      ? window.AuthService.getPublicAccountsForTroop()
+      ? window.AuthService.getPublicAccountsForTroop(account)
       : base.users;
 
     if (account.isDemo) {
@@ -1005,7 +1032,7 @@ class StateManager {
       if (savedVault) {
         const merged = this._mergeVaultWithTemplate(savedVault, template);
         if (window.AuthService) {
-          merged.users = window.AuthService.getPublicAccountsForTroop();
+          merged.users = window.AuthService.getPublicAccountsForTroop(account);
         }
         return merged;
       }
@@ -1417,6 +1444,16 @@ class StateManager {
     this.saveState();
   }
 
+  updatePatrolGearCondition(id, condition) {
+    const gear = (this.state.patrolGear || []).find(g => g.id === id);
+    if (!gear) return;
+    gear.condition = condition || 'Good';
+    const today = new Date().toISOString().split('T')[0];
+    gear.borrowHistory = gear.borrowHistory || [];
+    gear.borrowHistory.unshift(`${today}: Condition marked "${gear.condition}"`);
+    this.saveState();
+  }
+
   deletePatrolGear(id) {
     this.state.patrolGear = (this.state.patrolGear || []).filter(g => g.id !== id);
     this.saveState();
@@ -1468,6 +1505,143 @@ class StateManager {
     rep.approvedAt = phTime;
     this.saveState();
     return rep;
+  }
+
+  acknowledgeIncidentReport(reportId, guardianName) {
+    const rep = (this.state.incidentReports || []).find(r => r.id === reportId);
+    if (!rep) return null;
+    const phTime = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    rep.parentAck = true;
+    rep.parentAckBy = guardianName || 'Parent / Guardian';
+    rep.parentAckAt = phTime;
+    this.saveState();
+    return rep;
+  }
+
+  updateIncidentSmsStatus(reportId, status) {
+    const rep = (this.state.incidentReports || []).find(r => r.id === reportId);
+    if (!rep) return null;
+    const phTime = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    rep.smsStatus = status || 'Unknown'; // 'Pending' | 'Sent' | 'Failed' | 'Unknown'
+    rep.smsUpdatedAt = phTime;
+    if (status === 'Sent') {
+      rep.parentNotified = true;
+      rep.parentContactTime = `${phTime} via SMS`;
+    }
+    this.saveState();
+    return rep;
+  }
+
+  acknowledgeDoseLog(logId, guardianName) {
+    const log = (this.state.doseLogs || []).find(l => l.id === logId);
+    if (!log) return null;
+    const phTime = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    log.parentAck = true;
+    log.parentAckBy = guardianName || 'Parent / Guardian';
+    log.parentAckAt = phTime;
+    this.saveState();
+    return log;
+  }
+
+  signCampConsent(guardianName) {
+    const phNowMs = Date.now() + (8 * 60 * 60 * 1000);
+    const phNow = new Date(phNowMs);
+    const signedAt = phNow.toISOString().replace('T', ' ').substring(0, 16);
+    const campDate = this.state.campoutInfo?.date || phNow.toISOString().split('T')[0];
+    const campExpMs = new Date(campDate + 'T23:59:59Z').getTime() + (2 * 24 * 3600 * 1000);
+    const minValidMs = phNowMs + (7 * 24 * 3600 * 1000);
+    const expiresAt = new Date(Number.isNaN(campExpMs) ? minValidMs : Math.max(campExpMs, minValidMs)).toISOString().split('T')[0];
+    this.state.campConsent = {
+      campTitle: this.state.campoutInfo?.title || 'Scout Campout',
+      campDate,
+      approved: true,
+      signedBy: guardianName || this.state.currentUser?.guardianName || 'Parent / Guardian',
+      signedAt,
+      expiresAt,
+      revoked: false,
+      consentCode: `CONSENT-${Math.floor(100000 + Math.random() * 900000)}`,
+      leaderCheckedIn: false,
+      leaderCheckedInBy: '',
+      leaderCheckedInAt: ''
+    };
+    this.saveState();
+    return this.state.campConsent;
+  }
+
+  revokeCampConsent(guardianName) {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    this.state.campConsent = {
+      ...(this.state.campConsent || {}),
+      approved: false,
+      revoked: true,
+      revokedBy: guardianName || 'Parent / Guardian',
+      revokedAt: phNow,
+      leaderCheckedIn: false
+    };
+    this.saveState();
+    return this.state.campConsent;
+  }
+
+  markLeaderCampCheckIn(leaderName) {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    this.state.campConsent = {
+      ...(this.state.campConsent || {}),
+      leaderCheckedIn: true,
+      leaderCheckedInBy: leaderName || this.state.currentUser?.name || 'Scout Leader',
+      leaderCheckedInAt: phNow
+    };
+    this.saveState();
+    return this.state.campConsent;
+  }
+
+  activateLostScoutMode(payload) {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    this.state.lostScoutMode = {
+      active: true,
+      activatedAt: phNow,
+      lat: payload?.lat ?? null,
+      lng: payload?.lng ?? null,
+      accuracy: payload?.accuracy ?? null,
+      batteryPct: payload?.batteryPct ?? null,
+      notes: payload?.notes || 'Lost Scout Mode activated offline.',
+      resolvedBy: '',
+      resolvedAt: ''
+    };
+    this.recordEmergencyEvent({
+      type: 'LOST_SCOUT',
+      lat: payload?.lat ?? null,
+      lng: payload?.lng ?? null,
+      accuracy: payload?.accuracy ?? null,
+      batteryPct: payload?.batteryPct ?? null,
+      transmitted: false,
+      notes: payload?.notes || 'Lost Scout activated offline'
+    });
+    this.saveState();
+    return this.state.lostScoutMode;
+  }
+
+  resolveLostScoutMode(leaderName) {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    this.state.lostScoutMode = {
+      ...(this.state.lostScoutMode || {}),
+      active: false,
+      resolvedBy: leaderName || 'Scout Leader',
+      resolvedAt: phNow
+    };
+    this.saveState();
+    return this.state.lostScoutMode;
+  }
+
+  recordEmergencyEvent(ev) {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    this.state.emergencyEvents = this.state.emergencyEvents || [];
+    this.state.emergencyEvents.unshift({
+      id: 'emg-' + Date.now(),
+      timestamp: phNow,
+      ...ev
+    });
+    this.state.emergencyEvents = this.state.emergencyEvents.slice(0, 25);
+    this.saveState();
   }
 
   updateTrailData(activeHike, completedTrails) {

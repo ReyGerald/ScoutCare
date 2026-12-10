@@ -328,6 +328,13 @@ const ExpeditionMapVM = {
     const isCurrentCampout = activeDest && currentCampoutName.toLowerCase() === activeDest.name.toLowerCase();
 
     container.innerHTML = `
+      <!-- Explore Hub Top Switcher: Visayas Map vs Trail Logbook -->
+      <div class="explore-mode-bar mb-2">
+        <button class="pill-btn active" onclick="App.navigateTo('expedition')">🗺️ Visayas Offline Map</button>
+        <button class="pill-btn" onclick="App.navigateTo('trails')">🥾 Trail Logbook</button>
+        <button class="btn btn-sm btn-danger" style="margin-left:auto;" onclick="App.navigateTo('emergency')">🚨 SOS</button>
+      </div>
+
       <!-- Expedition Top Bar -->
       <div class="screen-header mb-3">
         <div class="screen-title-group">

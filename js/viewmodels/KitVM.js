@@ -314,6 +314,7 @@ const KitVM = {
 
         <div class="kit-purpose-box">
           <div><strong>👤 Assigned Scout:</strong> ${esc(g.assignedScout || 'Troop Quartermaster Store')}</div>
+          <div><strong>🔧 Condition:</strong> <span class="badge-tag">${esc(g.condition || 'Good')}</span></div>
           ${g.returnDate ? `<div><strong>📅 Return Date:</strong> ${esc(g.returnDate)}</div>` : ''}
           ${(g.borrowHistory && g.borrowHistory.length > 0) ? `
             <div class="text-muted" style="margin-top:4px;">
@@ -324,12 +325,13 @@ const KitVM = {
 
         <div class="kit-item-actions" style="flex-wrap:wrap; gap:6px;">
           <div class="quantity-stepper">
-            <button class="step-btn" aria-label="Decrease ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', -1)">−</button>
+            <button class="step-btn" aria-label="Decrease ${esc(g.name)}" onclick="KitVM.stepGearQty('${esc(g.id)}', -1)">−</button>
             <span class="step-val">${cur}</span>
-            <button class="step-btn" aria-label="Increase ${esc(g.name)}" onclick="window.scoutState.stepPatrolGearQty('${esc(g.id)}', 1)">+</button>
+            <button class="step-btn" aria-label="Increase ${esc(g.name)}" onclick="KitVM.stepGearQty('${esc(g.id)}', 1)">+</button>
           </div>
           <div class="btn-group-right" style="flex-wrap:wrap;">
             <button class="btn btn-sm btn-outline" onclick="KitVM.showGearQrModal('${esc(g.id)}')">📱 QR</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.openConditionModal('${esc(g.id)}')">🔧 Cond</button>
             ${checkedOut ? `
               <button class="btn btn-sm btn-success" onclick="KitVM.returnGear('${esc(g.id)}')">↩️ Return</button>
             ` : `
@@ -418,9 +420,67 @@ const KitVM = {
     if (window.App) window.App.showToast(`Issued gear to ${scout}.`, 'success');
   },
 
+  stepGearQty(id, delta) {
+    const run = () => window.scoutState.stepPatrolGearQty(id, delta);
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Adjust Troop Quartermaster Stock', run);
+      return;
+    }
+    run();
+  },
+
   returnGear(id) {
-    window.scoutState.returnPatrolGear(id);
-    if (window.App) window.App.showToast('Patrol gear marked returned to Quartermaster Store!', 'success');
+    const run = () => {
+      window.scoutState.returnPatrolGear(id);
+      if (window.App) window.App.showToast('Patrol gear marked returned to Quartermaster Store!', 'success');
+    };
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Return Patrol Quartermaster Gear', run);
+      return;
+    }
+    run();
+  },
+
+  openConditionModal(id) {
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Update Patrol Gear Condition', () => this.openConditionModal(id));
+      return;
+    }
+    const g = (window.scoutState.getState().patrolGear || []).find(item => item.id === id);
+    if (!g) return;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="kit-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>🔧 Condition: ${esc(g.name)}</h3>
+            <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
+          </div>
+          <form onsubmit="KitVM.handleConditionSubmit(event, '${esc(id)}')">
+            <div class="form-group">
+              <label class="form-label" for="gear-cond-select">Equipment Condition *</label>
+              <select id="gear-cond-select" class="input-field" required>
+                <option value="Good" ${(g.condition || 'Good') === 'Good' ? 'selected' : ''}>✅ Good / Camp Ready</option>
+                <option value="Needs Repair" ${g.condition === 'Needs Repair' ? 'selected' : ''}>⚠️ Needs Repair</option>
+                <option value="Damaged" ${g.condition === 'Damaged' ? 'selected' : ''}>❌ Damaged / Replace</option>
+              </select>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" onclick="KitVM.closeModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Condition</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  },
+
+  handleConditionSubmit(e, id) {
+    e.preventDefault();
+    const cond = document.getElementById('gear-cond-select')?.value || 'Good';
+    window.scoutState.updatePatrolGearCondition(id, cond);
+    this.closeModal();
+    if (window.App) window.App.showToast(`Condition updated: ${cond}`, 'success');
   },
 
   openAddGearModal() {

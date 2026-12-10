@@ -299,11 +299,8 @@ const App = {
       if (el) el.innerText = window.I18n.t(key);
     });
 
-    const trailsLbl = document.getElementById('nav-lbl-trails');
-    if (trailsLbl) trailsLbl.innerText = window.I18n.t('nav_trails');
-
-    const expLbl = document.getElementById('nav-lbl-expedition');
-    if (expLbl) expLbl.innerText = window.I18n.t('nav_map');
+    const exploreLbl = document.getElementById('nav-lbl-explore');
+    if (exploreLbl) exploreLbl.innerText = window.I18n.t('nav_explore');
 
     const sideMap = {
       'dashboard': 'home_dashboard',
@@ -376,6 +373,12 @@ const App = {
       }
     }
 
+    if (viewId === 'explore') {
+      viewId = this._lastExploreView || (window.scoutState?.getState()?.activeHike ? 'trails' : 'expedition');
+    }
+    if (['expedition', 'map', 'visayas'].includes(viewId)) this._lastExploreView = 'expedition';
+    if (['trails', 'trail', 'hike'].includes(viewId)) this._lastExploreView = 'trails';
+
     this.currentView = viewId;
     if (updateHash) window.location.hash = viewId;
 
@@ -390,6 +393,7 @@ const App = {
       'roles': 'auth-view',
       'dashboard': 'dashboard-view',
       'leader-dashboard': 'dashboard-view',
+      'explore': 'expedition-view',
       'expedition': 'expedition-view',
       'map': 'expedition-view',
       'visayas': 'expedition-view',
@@ -445,8 +449,7 @@ const App = {
     document.querySelectorAll('.bottom-nav-item').forEach(item => item.classList.remove('active'));
     let activeNav = 'home';
     if (['dashboard', 'leader-dashboard', 'todo', 'essentials', 'camping', 'videos', 'incidents', 'welcome', 'roles'].includes(viewId)) activeNav = 'home';
-    else if (['expedition', 'map', 'visayas'].includes(viewId)) activeNav = 'expedition';
-    else if (['trails', 'trail', 'hike'].includes(viewId)) activeNav = 'trails';
+    else if (['explore', 'expedition', 'map', 'visayas', 'trails', 'trail', 'hike'].includes(viewId)) activeNav = 'explore';
     else if (viewId.startsWith('firstaid')) activeNav = 'firstaid';
     else if (viewId.startsWith('kit')) activeNav = 'kit';
     else if (viewId.startsWith('medicine')) activeNav = 'medicines';

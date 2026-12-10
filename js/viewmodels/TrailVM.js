@@ -1,18 +1,64 @@
-// ScoutCare PH v1.4.0 — Trail Logbook ViewModel (Where the Trail I Go)
+// ScoutCare PH v1.5.0 — Trail Logbook ViewModel (Explore -> Trail Logbook)
 const TrailVM = {
   startMode: 'existing', // 'existing' | 'custom'
   preselectedTrailId: '',
+  weatherAdvisory: null,
+  importedGpx: null,
+  _countdownTimer: null,
+  _visibilityBound: false,
 
   init() {
     this.render();
     window.scoutState.subscribe(() => {
-      if (window.App && window.App.currentView === 'trails') {
+      if (window.App && ['trails', 'trail', 'hike'].includes(window.App.currentView)) {
         this.render();
       }
     });
     const active = window.scoutState.getState().activeHike;
     if (active && active.gpsTrackingActive && window.TrailService) {
       window.TrailService.startGpsTracking();
+    }
+    this.startCountdownTicker();
+  },
+
+  startCountdownTicker() {
+    if (this._countdownTimer || typeof setInterval === 'undefined') return;
+    this._countdownTimer = setInterval(() => {
+      this.checkLiveReturnTimer(true);
+    }, 30000);
+
+    if (!this._visibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this._visibilityBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          this.checkLiveReturnTimer(true);
+        }
+      });
+    }
+  },
+
+  checkLiveReturnTimer(shouldAlert = false) {
+    const active = window.scoutState?.getState()?.activeHike;
+    if (!active || !window.TrailService) return;
+    const timer = window.TrailService.getReturnTimerStatus(active);
+    if (!timer) return;
+
+    // Non-duplicate overdue alert
+    if (timer.isOverdue && !active.overdueAlerted && shouldAlert) {
+      window.TrailService.markOverdueAlerted();
+      try {
+        if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Haptics) {
+          window.Capacitor.Plugins.Haptics.vibrate({ duration: 500 }).catch(() => {});
+        } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate([300, 150, 300]);
+        }
+      } catch (_) {}
+      if (window.AudioEngine) window.AudioEngine.playChime();
+      if (window.App) window.App.showToast(`🚨 Overdue Return: "${active.trailName}" passed ${timer.expectedReturnStr}!`, 'danger', 5000);
+    }
+
+    if (window.App && ['trails', 'trail', 'hike'].includes(window.App.currentView)) {
+      this.render();
     }
   },
 
@@ -27,6 +73,44 @@ const TrailVM = {
     if (window.App) window.App.navigateTo('trails');
   },
 
+  async checkWeatherForSelection() {
+    let lat = 9.65, lng = 123.85;
+    if (this.startMode === 'existing' && window.VisayasDirectory) {
+      const selId = document.getElementById('trail-existing-select')?.value || this.preselectedTrailId;
+      const dest = window.VisayasDirectory.getDestinationById(selId) || window.VisayasDirectory.getAllDestinations()[0];
+      if (dest) {
+        lat = dest.coordinates.lat;
+        lng = dest.coordinates.lng;
+      }
+    }
+    this.weatherAdvisory = { loading: true };
+    this.render();
+    this.weatherAdvisory = await window.TrailService.fetchTrailWeather(lat, lng);
+    this.render();
+  },
+
+  handleImportGpxFile(event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const parsed = window.TrailService.importGpxText(e.target?.result || '');
+      if (parsed.points.length === 0) {
+        if (window.App) window.App.showToast('No valid GPX track points found in file.', 'warning');
+        return;
+      }
+      this.importedGpx = parsed;
+      const active = window.scoutState.getState().activeHike;
+      if (active) {
+        active.referenceTrack = parsed.points;
+        window.scoutState.updateTrailData(active, undefined);
+      }
+      if (window.App) window.App.showToast(`📥 Imported GPX "${parsed.name}" (${parsed.points.length} points).`, 'success');
+      this.render();
+    };
+    reader.readAsText(file);
+  },
+
   render() {
     const container = document.getElementById('trail-view');
     if (!container) return;
@@ -38,14 +122,22 @@ const TrailVM = {
     const stats = window.TrailService ? window.TrailService.getSummaryStats() : { totalHikes: 0, totalKm: 0, totalHours: 0 };
 
     container.innerHTML = `
+      <!-- Explore Hub Top Switcher: Visayas Map vs Trail Logbook -->
+      <div class="explore-mode-bar mb-2">
+        <button class="pill-btn" onclick="App.navigateTo('expedition')">🗺️ Visayas Offline Map</button>
+        <button class="pill-btn active" onclick="App.navigateTo('trails')">🥾 Trail Logbook</button>
+        <button class="btn btn-sm btn-danger" style="margin-left:auto;" onclick="App.navigateTo('emergency')">🚨 SOS</button>
+      </div>
+
       <div class="screen-header">
         <div class="screen-title-group">
-          <span class="badge-tag">🥾 Offline Trail Logbook</span>
+          <span class="badge-tag">🥾 Offline Expedition Tracker</span>
           <h1 class="screen-title">Where the Trail I Go</h1>
-          <p class="screen-subtitle">GPS breadcrumbs, offline waypoints, status check-ins & return safety timer.</p>
+          <p class="screen-subtitle">GPS breadcrumbs, offline waypoints, weather check & return safety timer.</p>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="btn btn-sm btn-outline" onclick="TrailVM.exportCsv()">📥 CSV</button>
+          <button class="btn btn-sm btn-outline" onclick="TrailVM.exportGpx()">🧭 GPX</button>
           <button class="btn btn-sm btn-outline" onclick="window.print()">🖨️ Print</button>
         </div>
       </div>
@@ -72,12 +164,16 @@ const TrailVM = {
       <div class="glass-card">
         <div class="card-header-flex">
           <h3>🏁 Completed Trails (${completed.length})</h3>
+          <label class="btn btn-sm btn-outline file-input-label" style="cursor:pointer;">
+            📤 Import GPX
+            <input type="file" accept=".gpx,application/gpx+xml" style="display:none;" onchange="TrailVM.handleImportGpxFile(event)">
+          </label>
         </div>
         ${completed.length === 0 ? `
           <div class="empty-state-box" style="padding:1.2rem;">
             <div class="empty-icon">⛰️</div>
             <h4>No Completed Hikes Yet</h4>
-            <p class="text-muted">Start a hike above and tap "Safely Back" upon return to record your scouting trail history.</p>
+            <p class="text-muted">Start a hike above and tap "Safely Back" upon return to record your trail logbook.</p>
           </div>
         ` : `
           <div class="trail-completed-list">
@@ -93,6 +189,7 @@ const TrailVM = {
                 <div class="trail-history-metrics">
                   <span class="meta-tag">📏 ${t.distanceKm} km</span>
                   <span class="meta-tag">⏱️ ${t.durationHours} hrs</span>
+                  ${t.elevationGainM ? `<span class="meta-tag">⛰️ +${t.elevationGainM}m</span>` : ''}
                   <span class="meta-tag">📌 ${t.waypointCount || 0} waypoints</span>
                   ${t.companions ? `<span class="meta-tag">👥 ${esc(t.companions)}</span>` : ''}
                 </div>
@@ -109,6 +206,7 @@ const TrailVM = {
     const destinations = window.VisayasDirectory ? window.VisayasDirectory.getAllDestinations() : [];
     const venues = window.VisayasDirectory ? window.VisayasDirectory.getAllCandidateVenues() : [];
     const allOptions = [...destinations, ...venues];
+    const w = this.weatherAdvisory;
 
     return `
       <div class="glass-card trail-start-card">
@@ -135,7 +233,7 @@ const TrailVM = {
           ` : `
             <div class="form-group">
               <label class="form-label" for="trail-custom-name">Trail Name *</label>
-              <input type="text" id="trail-custom-name" class="input-field" required placeholder="e.g. Mt. Banahaw / Jagna Ridge Trail">
+              <input type="text" id="trail-custom-name" class="input-field" required placeholder="e.g. Jagna Ridge Trail">
             </div>
             <div class="form-row-3">
               <div class="form-group">
@@ -177,6 +275,30 @@ const TrailVM = {
             <input type="text" id="trail-companions" class="input-field" required value="Kalayaan Patrol (Scout Buddies)">
           </div>
 
+          <!-- Weather Check & Approved GPX Indicator -->
+          <div style="margin-bottom:0.65rem; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="TrailVM.checkWeatherForSelection()">
+              ⛅ Check Trail Weather
+            </button>
+            ${this.importedGpx ? `<span class="status-pill status-ok">📥 GPX Attached: ${esc(this.importedGpx.name)} (${this.importedGpx.points.length} pts)</span>` : ''}
+          </div>
+
+          ${w ? (w.loading ? `<p class="text-muted" style="font-size:0.8rem;">Checking Open-Meteo weather forecast...</p>` : w.online ? `
+            <div class="alert-box ${w.severe ? 'alert-warning' : 'alert-info'}" style="margin-bottom:0.75rem;">
+              <span>⛅</span>
+              <div>
+                <strong>${esc(w.label)} • ${w.tempC}°C • Wind ${w.windKmh} km/h</strong> (Rain prob: ${w.maxRainProb}%)
+                ${w.warning ? `<div><small>${esc(w.warning)}</small></div>` : ''}
+                <small class="text-muted">Live check at ${esc(w.checkedAt)} PH</small>
+              </div>
+            </div>
+          ` : `
+            <div class="alert-box alert-warning" style="margin-bottom:0.75rem;">
+              <span>📡</span>
+              <div><small>${esc(w.message)}</small></div>
+            </div>
+          `) : ''}
+
           <button type="submit" class="btn btn-primary btn-lg w-100">🥾 Start Hike & Record GPS Trailhead</button>
         </form>
       </div>
@@ -190,6 +312,9 @@ const TrailVM = {
     const breadcrumbs = active.breadcrumbs || [];
     const waypoints = active.waypoints || [];
     const distKm = window.TrailService.computePathDistanceKm(breadcrumbs);
+    const elevGain = window.TrailService.computeElevationGain(breadcrumbs);
+    const lastPt = breadcrumbs[breadcrumbs.length - 1] || active.baseCoordinates;
+    const isLowBattery = Number.isFinite(active.lastBatteryPct) && active.lastBatteryPct <= 20;
 
     return `
       <!-- Return Timer & Overdue Emergency Card -->
@@ -197,21 +322,29 @@ const TrailVM = {
         <div class="glass-card ${timer.isOverdue ? 'trail-overdue-card' : 'trail-timer-card'}" role="status">
           <div class="trail-timer-row">
             <div>
-              <strong>${timer.isOverdue ? `🚨 OVERDUE RETURN (+${esc(timer.label)})` : `⏱️ Expected Return: ${esc(timer.expectedReturnStr)}`}</strong>
+              <strong>${timer.isOverdue ? `🚨 OVERDUE RETURN (+${esc(timer.label)})` : `⏱️ Expected Return: ${esc(timer.expectedReturnStr)} (${esc(timer.label)} left)`}</strong>
               <p class="text-muted" style="font-size:0.8rem; margin:2px 0 0 0;">
                 ${timer.isOverdue
-                  ? 'Hiker past scheduled return time! Check in safely or send pre-filled SOS SMS with GPS coordinates.'
-                  : `${esc(timer.label)} remaining • ${esc(active.trailName)}`}
+                  ? 'Hiker past scheduled return time! Check in safely or send pre-filled SOS SMS.'
+                  : `${esc(active.trailName)} • Planned Destination vs Actual GPS Active`}
               </p>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button class="btn btn-sm btn-success" onclick="TrailVM.handleImSafe()">✅ I'm Safe (+1h)</button>
+              <button class="btn btn-sm btn-primary" onclick="TrailVM.openFinishHikeModal()">🏁 Finish Trail</button>
               ${timer.isOverdue ? `
-                <a class="btn btn-sm btn-danger" href="${window.TrailService.buildSmsUri(active)}">📲 Send SOS SMS</a>
-                <button class="btn btn-sm btn-outline-light" onclick="TrailVM.copySmsText()">📋 Copy SOS</button>
+                <a class="btn btn-sm btn-danger" href="${window.TrailService.buildSmsUri(active)}" onclick="TrailVM.handleSmsOpened()">📲 SOS SMS</a>
+                <button class="btn btn-sm btn-outline-light" onclick="TrailVM.copySmsText()">📋 Copy</button>
               ` : ''}
             </div>
           </div>
+        </div>
+      ` : ''}
+
+      ${isLowBattery ? `
+        <div class="alert-box alert-warning mb-2" role="alert">
+          <span>🪫</span>
+          <div><strong>Low Battery (${active.lastBatteryPct}%)!</strong> Pause Auto-GPS if needed and message your Guardian your last GPS coordinates.</div>
         </div>
       ` : ''}
 
@@ -219,30 +352,36 @@ const TrailVM = {
       <div class="glass-card">
         <div class="card-header-flex">
           <div>
-            <span class="badge-tag campout-spotlight-badge">LIVE OFFLINE LOG</span>
+            <span class="badge-tag campout-spotlight-badge">ON TRAIL • EXPEDITION MODE</span>
             <h2 style="margin:4px 0 2px 0;">${esc(active.trailName)}</h2>
             <p class="text-muted" style="font-size:0.8rem;">
-              📍 ${esc([active.barangay, active.municipality, active.province].filter(v => v && v !== 'N/A').join(', '))}
-              • 👥 ${esc(active.companions)}
+              📍 Actual GPS: ${lastPt?.lat ?? '?'}, ${lastPt?.lng ?? '?'}${lastPt?.accuracy ? ` (±${lastPt.accuracy}m)` : ''}
+              ${Number.isFinite(active.lastBatteryPct) ? ` • 🔋 ${active.lastBatteryPct}%` : ''}
               ${active.nearestHospital ? ` • 🏥 ${esc(active.nearestHospital)}` : ''}
             </p>
           </div>
           <div style="text-align:right;">
             <strong style="color:var(--accent-sun);">${distKm} km</strong>
-            <small class="text-muted" style="display:block;">${breadcrumbs.length} GPS pts</small>
+            <small class="text-muted" style="display:block;">${breadcrumbs.length} pts${elevGain ? ` • +${elevGain}m` : ''}</small>
           </div>
         </div>
 
-        <!-- Offline Vector Breadcrumb & Waypoint Map -->
+        <!-- Offline Vector Breadcrumb, Planned Destination & Labeled Waypoint Map -->
         ${this.renderBreadcrumbSvg(active, esc)}
 
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:0.65rem;">
-          <button class="btn btn-sm btn-primary" onclick="TrailVM.recordGpsNow()">📍 Record GPS Point</button>
+        <div class="trail-sms-bar" style="margin-top:0.65rem; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button class="btn btn-sm btn-primary" onclick="TrailVM.recordGpsNow()">📍 Record GPS</button>
           <button class="btn btn-sm btn-outline" onclick="TrailVM.toggleTracking()">
-            ${active.gpsTrackingActive ? '⏸️ Pause Auto-GPS (90s)' : '▶️ Resume Auto-GPS'}
+            ${active.gpsTrackingActive ? '⏸️ Pause Auto-GPS' : '▶️ Resume Auto-GPS'}
           </button>
-          <button class="btn btn-sm btn-outline-light" onclick="TrailVM.openWaypointModal()">📌 Add Waypoint (${waypoints.length})</button>
-          <a class="btn btn-sm btn-outline-danger" href="${window.TrailService.buildSmsUri(active)}">📲 Quick SOS SMS</a>
+          <button class="btn btn-sm btn-outline-light" onclick="TrailVM.openWaypointModal()">📌 Waypoint (${waypoints.length})</button>
+          <a class="btn btn-sm btn-outline" href="${window.TrailService.buildSmsUri(active, window.TrailService.buildHikeStartSmsText(active))}" onclick="TrailVM.handleSmsOpened()">📲 Notify Start SMS</a>
+          <button class="btn btn-sm btn-outline-danger" onclick="TrailVM.confirmDiscardHike()">🗑️ Discard Hike</button>
+        </div>
+        <div style="margin-top:0.45rem; font-size:0.75rem; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span class="text-muted">SMS Notification Status: <strong>${esc(active.smsStatus || 'Pending')}</strong></span>
+          <button class="btn btn-sm btn-outline" style="padding:1px 7px; font-size:0.7rem; min-height:26px;" onclick="window.TrailService.setHikeSmsStatus('Sent')">Mark Sent</button>
+          <button class="btn btn-sm btn-outline" style="padding:1px 7px; font-size:0.7rem; min-height:26px;" onclick="window.TrailService.setHikeSmsStatus('Failed')">Mark Failed</button>
         </div>
       </div>
 
@@ -284,9 +423,9 @@ const TrailVM = {
         <div class="glass-card">
           <h3>📌 Recorded Waypoints (${waypoints.length})</h3>
           <div class="trail-waypoints-grid">
-            ${waypoints.map(wp => `
+            ${waypoints.map((wp, idx) => `
               <div class="trail-wp-chip">
-                <span>${esc(wp.icon)}</span>
+                <span><strong>W${idx + 1}</strong> ${esc(wp.icon)}</span>
                 <div>
                   <strong>${esc(wp.type)}</strong>
                   <small class="text-muted" style="display:block;">${wp.lat}, ${wp.lng} • ${esc(wp.timestamp)}${wp.notes ? ` • ${esc(wp.notes)}` : ''}</small>
@@ -302,10 +441,16 @@ const TrailVM = {
   renderBreadcrumbSvg(active, esc) {
     const pts = active.breadcrumbs || [];
     const wps = active.waypoints || [];
+    const planned = active.plannedDestination;
+    const refPts = active.referenceTrack || [];
     const allCoords = [
       ...pts.map(p => ({ lat: p.lat, lng: p.lng })),
-      ...wps.map(w => ({ lat: w.lat, lng: w.lng }))
+      ...wps.map(w => ({ lat: w.lat, lng: w.lng })),
+      ...refPts.map(r => ({ lat: r.lat, lng: r.lng }))
     ];
+    if (planned && Number.isFinite(planned.lat) && Number.isFinite(planned.lng)) {
+      allCoords.push({ lat: planned.lat, lng: planned.lng });
+    }
     if (allCoords.length === 0) allCoords.push(active.baseCoordinates || { lat: 9.65, lng: 123.85 });
 
     const lats = allCoords.map(c => c.lat);
@@ -321,30 +466,56 @@ const TrailVM = {
       return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
     };
 
+    const refPoly = refPts.slice(-150).map(p => {
+      const { x, y } = project(p.lat, p.lng);
+      return `${x},${y}`;
+    }).join(' ');
+
     const polyPoints = pts.slice(-120).map(p => {
       const { x, y } = project(p.lat, p.lng);
       return `${x},${y}`;
     }).join(' ');
 
+    const startProj = pts[0] ? project(pts[0].lat, pts[0].lng) : null;
+    const nowProj = pts.length > 0 ? project(pts[pts.length - 1].lat, pts[pts.length - 1].lng) : null;
+    const planProj = planned && Number.isFinite(planned.lat) ? project(planned.lat, planned.lng) : null;
+
     return `
       <div class="trail-offline-canvas">
-        <svg viewBox="0 0 400 200" class="trail-svg-map" aria-label="Offline GPS Breadcrumb Trail Map">
+        <svg viewBox="0 0 400 200" class="trail-svg-map" aria-label="Offline GPS Breadcrumb & Waypoint Trail Map">
           <rect width="400" height="200" rx="12" fill="#072219"/>
           <g stroke="rgba(255,255,255,0.06)" stroke-width="1">
             <line x1="0" y1="50" x2="400" y2="50"/><line x1="0" y1="100" x2="400" y2="100"/><line x1="0" y1="150" x2="400" y2="150"/>
             <line x1="100" y1="0" x2="100" y2="200"/><line x1="200" y1="0" x2="200" y2="200"/><line x1="300" y1="0" x2="300" y2="200"/>
           </g>
+          ${refPts.length >= 2 ? `<polyline fill="none" stroke="rgba(148, 163, 184, 0.55)" stroke-dasharray="4 4" stroke-width="2" points="${refPoly}"/>` : ''}
           ${pts.length >= 2 ? `<polyline fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}"/>` : ''}
-          ${pts.slice(-120).map((p, idx, arr) => {
-            const { x, y } = project(p.lat, p.lng);
-            const isEnd = idx === arr.length - 1;
-            return `<circle cx="${x}" cy="${y}" r="${isEnd ? 6 : 3}" fill="${isEnd ? '#FCD116' : '#10B981'}" stroke="#FFF" stroke-width="1.2"/>`;
-          }).join('')}
-          ${wps.map(w => {
+          ${planProj ? `
+            <rect x="${planProj.x - 5}" y="${planProj.y - 5}" width="10" height="10" rx="2" fill="#F59E0B" stroke="#FFF" stroke-width="1.4"/>
+            <text x="${planProj.x}" y="${planProj.y - 9}" fill="#FDE047" font-size="9" font-weight="bold" text-anchor="middle">Planned</text>
+          ` : ''}
+          ${startProj ? `
+            <circle cx="${startProj.x}" cy="${startProj.y}" r="4.5" fill="#10B981" stroke="#FFF" stroke-width="1.3"/>
+            <text x="${startProj.x}" y="${startProj.y + 13}" fill="#6EE7B7" font-size="9" font-weight="bold" text-anchor="middle">Start</text>
+          ` : ''}
+          ${nowProj ? `
+            <circle cx="${nowProj.x}" cy="${nowProj.y}" r="6" fill="#38BDF8" stroke="#FFF" stroke-width="1.6"/>
+            <text x="${nowProj.x}" y="${nowProj.y - 9}" fill="#E0F2FE" font-size="9" font-weight="bold" text-anchor="middle">You</text>
+          ` : ''}
+          ${wps.map((w, idx) => {
             const { x, y } = project(w.lat, w.lng);
-            return `<circle cx="${x}" cy="${y}" r="5.5" fill="${esc(w.color || '#F59E0B')}" stroke="#FFF" stroke-width="1.5"/>`;
+            return `
+              <circle cx="${x}" cy="${y}" r="5.5" fill="${esc(w.color || '#F59E0B')}" stroke="#FFF" stroke-width="1.5"/>
+              <text x="${x + 7}" y="${y + 3}" fill="#FFF" font-size="8.5" font-weight="bold">W${idx + 1}</text>
+            `;
           }).join('')}
         </svg>
+        <div class="trail-svg-legend">
+          <span>🟢 Start</span>
+          <span>🔵 Actual GPS (You)</span>
+          <span>🟨 Planned Dest</span>
+          <span>⚠️ Waypoints (W1+)</span>
+        </div>
       </div>
     `;
   },
@@ -362,8 +533,10 @@ const TrailVM = {
         plannedHours: document.getElementById('trail-hours')?.value,
         expectedReturnTime: document.getElementById('trail-return-time')?.value,
         difficulty: document.getElementById('trail-difficulty')?.value,
-        companions: document.getElementById('trail-companions')?.value
+        companions: document.getElementById('trail-companions')?.value,
+        referenceTrack: this.importedGpx ? this.importedGpx.points : []
       });
+      this.importedGpx = null;
       if (window.App) window.App.showToast('🥾 Hike started & GPS breadcrumb active!', 'success');
     } catch (err) {
       if (window.App) window.App.showToast(err.message || 'Unable to start hike.', 'warning');
@@ -374,16 +547,79 @@ const TrailVM = {
     const noteEl = document.getElementById('trail-status-note');
     const note = noteEl ? noteEl.value.trim() : '';
     if (statusKey === 'Safely Back') {
-      const done = await window.TrailService.completeActiveHike(note);
-      if (done && window.App) {
-        if (window.AudioEngine) window.AudioEngine.playSuccessFanfare();
-        window.App.showToast(`🏁 "${done.trailName}" archived (${done.distanceKm} km)!`, 'success');
-      }
+      this.openFinishHikeModal(note);
       return;
     }
     await window.TrailService.recordStatus(statusKey, note);
     if (noteEl) noteEl.value = '';
     if (window.App) window.App.showToast(`📍 Status recorded: ${statusKey}`, 'success');
+  },
+
+  openFinishHikeModal(prefillNote = '') {
+    const active = window.scoutState.getState().activeHike;
+    if (!active) return;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const gpsKm = window.TrailService.computePathDistanceKm(active.breadcrumbs);
+    const elevGain = window.TrailService.computeElevationGain(active.breadcrumbs);
+    const elapsedHrs = Math.max(0.1, Number(((Date.now() - (active.startedAtMs || Date.now())) / 3600000).toFixed(2)));
+
+    document.getElementById('modal-container').innerHTML = `
+      <div class="modal-overlay" id="finish-hike-modal">
+        <div class="modal-card glass-modal">
+          <div class="modal-header">
+            <h3>🏁 Confirm Safely Back</h3>
+            <button class="modal-close" aria-label="Close" onclick="document.getElementById('finish-hike-modal')?.remove()">✕</button>
+          </div>
+          <p class="text-muted" style="font-size:0.8rem; margin-bottom:0.5rem;">
+            GPS Recorded: <strong>${gpsKm} km</strong> • Duration: <strong>${elapsedHrs} hrs</strong>${elevGain ? ` • Gain: <strong>+${elevGain}m</strong>` : ''}
+          </p>
+          <form onsubmit="TrailVM.handleFinishConfirm(event)">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="finish-dist-km">Actual Distance (km) *</label>
+                <input type="number" step="0.1" min="0" id="finish-dist-km" class="input-field" required value="${gpsKm}">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="finish-notes">Final Trail Notes</label>
+                <input type="text" id="finish-notes" class="input-field" value="${esc(prefillNote)}" placeholder="e.g. Everyone safely at base">
+              </div>
+            </div>
+            <div class="modal-footer" style="justify-content:space-between;">
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="TrailVM.confirmDiscardHike()">🗑️ Discard Hike</button>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('finish-hike-modal')?.remove()">Cancel</button>
+                <button type="submit" class="btn btn-primary">🏁 Save Completed Trail</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  },
+
+  async handleFinishConfirm(e) {
+    e.preventDefault();
+    const km = document.getElementById('finish-dist-km')?.value;
+    const notes = document.getElementById('finish-notes')?.value || '';
+    const done = await window.TrailService.completeActiveHike(notes, km);
+    document.getElementById('finish-hike-modal')?.remove();
+    if (done && window.App) {
+      if (window.AudioEngine) window.AudioEngine.playSuccessFanfare();
+      window.App.showToast(`🏁 "${done.trailName}" saved (${done.distanceKm} km)!`, 'success');
+    }
+  },
+
+  confirmDiscardHike() {
+    if (confirm('Discard this active hike without adding it to Completed Trails?')) {
+      window.TrailService.discardActiveHike();
+      document.getElementById('finish-hike-modal')?.remove();
+      if (window.App) window.App.showToast('Active hike discarded.', 'info');
+    }
+  },
+
+  handleSmsOpened() {
+    window.TrailService.setHikeSmsStatus('Pending');
+    if (window.App) window.App.showToast('Opened SMS draft. Confirm "Mark Sent" after sending.', 'info');
   },
 
   async recordGpsNow() {
@@ -395,7 +631,7 @@ const TrailVM = {
 
   toggleTracking() {
     const active = window.TrailService.toggleGpsTracking();
-    if (window.App) window.App.showToast(active ? '▶️ GPS breadcrumb recording resumed.' : '⏸️ Auto-GPS paused to save battery.', 'info');
+    if (window.App) window.App.showToast(active ? '▶️ GPS tracking resumed.' : '⏸️ Auto-GPS paused to save battery.', 'info');
   },
 
   handleImSafe() {
@@ -409,8 +645,6 @@ const TrailVM = {
       navigator.clipboard.writeText(text).then(() => {
         if (window.App) window.App.showToast('📋 Trail SOS SMS copied!', 'success');
       });
-    } else if (window.App) {
-      window.App.showToast('Use Send SOS SMS to open messaging app.', 'info');
     }
   },
 
@@ -431,8 +665,8 @@ const TrailVM = {
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="wp-notes">Notes (Water clean? Last 4G spot? Caution?)</label>
-              <input type="text" id="wp-notes" class="input-field" placeholder="e.g. Fast current after rain, 2 bars Globe">
+              <label class="form-label" for="wp-notes">Notes (Water clean? Signal? Hazard?)</label>
+              <input type="text" id="wp-notes" class="input-field" placeholder="e.g. Fast current after rain">
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" onclick="document.getElementById('wp-modal')?.remove()">Cancel</button>
@@ -456,6 +690,14 @@ const TrailVM = {
   exportCsv() {
     window.TrailService.exportCompletedCsv();
     if (window.App) window.App.showToast('📥 Trail Logbook exported to CSV!', 'success');
+  },
+
+  exportGpx() {
+    if (window.TrailService.exportGpx()) {
+      if (window.App) window.App.showToast('🧭 Trail exported as GPX track!', 'success');
+    } else if (window.App) {
+      window.App.showToast('Start or complete a hike first to export GPX.', 'warning');
+    }
   }
 };
 

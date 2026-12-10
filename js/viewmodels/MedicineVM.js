@@ -443,11 +443,33 @@ const MedicineVM = {
                 <span>By: ${l.confirmedBy === 'guardian' ? '🛡️ Guardian' : '⚜️ Scout'}</span>
                 ${l.notes ? ` • <em>${esc(l.notes)}</em>` : ''}
               </div>
+              <div style="margin-top:4px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                ${l.parentAck ? `<small class="text-success">🛡️ Reviewed by ${esc(l.parentAckBy)} (${esc(l.parentAckAt)})</small>` : `
+                  ${(l.status === 'missed' || l.status === 'skipped') ? `
+                    <button class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:0.74rem; min-height:28px;" onclick="MedicineVM.acknowledgeDose('${esc(l.id)}')">
+                      🛡️ Mark Reviewed by Parent
+                    </button>
+                  ` : '<span></span>'}
+                `}
+              </div>
             </div>
           `).join('')}
         </div>
       </div>
     `;
+  },
+
+  acknowledgeDose(logId) {
+    const run = () => {
+      const user = window.scoutState.getState().currentUser;
+      window.scoutState.acknowledgeDoseLog(logId, user?.guardianName || user?.name || 'Parent / Guardian');
+      if (window.App) window.App.showToast('🛡️ Medication log marked Reviewed by Parent.', 'success');
+    };
+    if (window.AuthService && !window.AuthService.isPinUnlocked('guardian') && (window.scoutState.getState().settings?.pinLockEnabled !== false)) {
+      window.AuthService.requirePin('guardian', 'Acknowledge Medication Log', run);
+      return;
+    }
+    run();
   },
 
   markDoseById(medicineId, scheduledTime) {

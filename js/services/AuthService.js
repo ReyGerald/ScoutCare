@@ -24,6 +24,7 @@ const AuthService = {
         phone: '09957749782',
         role: 'scout',
         troop: 'Troop 101-BSP',
+        troopCode: 'TROOP101-BOHOL',
         council: 'Tagbilaran City Council',
         patrol: 'Kalayaan Patrol',
         rank: 'Scout Candidate',
@@ -51,6 +52,7 @@ const AuthService = {
         phone: '09655433',
         role: 'guardian',
         troop: 'Troop 101-BSP Parents Committee',
+        troopCode: 'TROOP101-BOHOL',
         council: 'Tagbilaran City Council',
         patrol: 'Parent / Legal Guardian',
         rank: 'Authorized Caregiver',
@@ -73,6 +75,7 @@ const AuthService = {
         phone: '09281234567',
         role: 'leader',
         troop: 'Troop 101-BSP',
+        troopCode: 'TROOP101-BOHOL',
         council: 'Jagna Bohol Council',
         patrol: 'Troop Committee',
         rank: 'Senior Scoutmaster',
@@ -91,12 +94,14 @@ const AuthService = {
     if (saved && Array.isArray(saved.accounts) && saved.accounts.length > 0) {
       return {
         accounts: saved.accounts,
-        session: saved.session || null
+        session: saved.session || null,
+        auditLog: Array.isArray(saved.auditLog) ? saved.auditLog : []
       };
     }
     const fresh = {
       accounts: this._buildSeedAccounts(),
-      session: null
+      session: null,
+      auditLog: []
     };
     if (window.StorageService) window.StorageService.saveAuth(fresh);
     return fresh;
@@ -108,30 +113,86 @@ const AuthService = {
     }
   },
 
+  logAuditEvent(type, details) {
+    if (!this._authState) this.init();
+    this._authState.auditLog = this._authState.auditLog || [];
+    const current = this.getCurrentAccount();
+    this._authState.auditLog.unshift({
+      id: 'aud-' + Date.now(),
+      type: String(type || 'EVENT'),
+      actor: current ? `${current.name} (${current.role})` : 'System',
+      details: String(details || ''),
+      timestamp: new Date().toISOString()
+    });
+    this._authState.auditLog = this._authState.auditLog.slice(0, 40);
+    this._save();
+  },
+
+  getAuditLog() {
+    if (!this._authState) this.init();
+    return this._authState.auditLog || [];
+  },
+
   getAccounts() {
     if (!this._authState) this.init();
     return this._authState.accounts || [];
   },
 
-  getPublicAccountsForTroop(troopName) {
+  getPublicAccountsForTroop(scopeAccountOrTroop) {
+    const scopeAcct = scopeAccountOrTroop && typeof scopeAccountOrTroop === 'object'
+      ? scopeAccountOrTroop
+      : this.getCurrentAccount();
+
     return this.getAccounts()
-      .filter(a => !troopName || (a.troop || '').toLowerCase().includes(troopName.toLowerCase()))
+      .filter(a => {
+        if (!scopeAcct) return Boolean(a.isDemo);
+        // Never allow Demo Roster & Private Registered Troops to leak across each other
+        if (Boolean(a.isDemo) !== Boolean(scopeAcct.isDemo)) return false;
+        if (scopeAcct.troopCode && a.troopCode) {
+          return a.troopCode.toUpperCase() === scopeAcct.troopCode.toUpperCase();
+        }
+        return !scopeAcct.troop || (a.troop || '').toLowerCase().includes(scopeAcct.troop.toLowerCase());
+      })
       .map(a => ({
         id: a.id,
         name: a.name,
         username: a.username,
         role: a.role,
         troop: a.troop,
+        troopCode: a.troopCode || '',
         council: a.council,
         patrol: a.patrol,
         rank: a.rank,
         phone: a.phone,
         allergies: a.role === 'scout' ? (a.allergies || 'None reported') : '',
         bloodType: a.role === 'scout' ? (a.bloodType || 'Unknown') : '',
+        guardianId: a.guardianId || null,
+        guardianCode: a.guardianCode || '',
         guardianName: a.guardianName || '',
         guardianPhone: a.guardianPhone || '',
         avatar: a.avatar || '⚜️'
       }));
+  },
+
+  getLinkedScoutsForGuardian(guardianAcct = null) {
+    const g = guardianAcct || this.getCurrentAccount();
+    if (!g || g.role !== 'guardian') return [];
+    return this.getAccounts().filter(a =>
+      a.role === 'scout' &&
+      Boolean(a.isDemo) === Boolean(g.isDemo) &&
+      ((Array.isArray(g.linkedScouts) && g.linkedScouts.includes(a.id)) ||
+       a.guardianId === g.id ||
+       (g.guardianCode && a.guardianCode && a.guardianCode.toUpperCase() === g.guardianCode.toUpperCase()))
+    );
+  },
+
+  getScoutVaultSnapshot(scoutId) {
+    if (!scoutId || !window.StorageService) return null;
+    const saved = window.StorageService.loadVault(scoutId);
+    const current = window.scoutState?.getState();
+    const vault = saved || (current && current.currentUser?.id === scoutId ? current : null);
+    if (!vault) return null;
+    return vault;
   },
 
   getSession() {
@@ -186,9 +247,11 @@ const AuthService = {
     const email = clean(input.email || '', 100).toLowerCase();
     const phone = clean(input.phone || '', 30);
     const troop = clean(input.troop || 'Troop 101-BSP', 80);
+    const troopCodeInput = clean(input.troopCode || '', 30).toUpperCase().replace(/\s+/g, '');
     const council = clean(input.council || 'Bohol Council', 80);
     const password = String(input.password || '').trim();
     const rolePin = String(input.rolePin || '').trim();
+    const recoveryPin = String(input.recoveryPin || '').trim();
     const guardianCodeInput = clean(input.guardianCode || '', 24).toUpperCase();
 
     if (name.length < 2) throw new Error('Full Name is required (at least 2 characters).');
@@ -208,6 +271,9 @@ const AuthService = {
     if ((role === 'guardian' || role === 'leader') && !/^\d{4,6}$/.test(rolePin)) {
       throw new Error(`${role === 'guardian' ? 'Guardian' : 'Leader'} PIN must be 4–6 digits.`);
     }
+    if (role === 'scout' && recoveryPin && !/^\d{4,6}$/.test(recoveryPin)) {
+      throw new Error('Recovery PIN must be 4–6 numeric digits.');
+    }
 
     const salt = window.CryptoService.generateSalt();
     const passwordHash = password
@@ -217,13 +283,23 @@ const AuthService = {
     let pinHash = '';
     if (role === 'guardian' || role === 'leader') {
       pinHash = await window.CryptoService.hashSecret(rolePin, salt);
-    } else if (rolePin && /^\d{4,6}$/.test(rolePin)) {
-      pinHash = await window.CryptoService.hashSecret(rolePin, salt);
+    } else if (recoveryPin && /^\d{4,6}$/.test(recoveryPin)) {
+      pinHash = await window.CryptoService.hashSecret(recoveryPin, salt);
+    }
+
+    // Match Troop Join Code (non-demo Leader troops preferred; falls back gracefully)
+    let matchedTroopLeader = null;
+    if (troopCodeInput) {
+      matchedTroopLeader = this.getAccounts().find(
+        a => a.role === 'leader' && !a.isDemo && (a.troopCode || '').toUpperCase() === troopCodeInput
+      );
     }
 
     let linkedGuardian = null;
     if (role === 'scout' && guardianCodeInput) {
       linkedGuardian = this.getAccounts().find(
+        a => a.role === 'guardian' && !a.isDemo && (a.guardianCode || '').toUpperCase() === guardianCodeInput
+      ) || this.getAccounts().find(
         a => a.role === 'guardian' && (a.guardianCode || '').toUpperCase() === guardianCodeInput
       );
     }
@@ -231,6 +307,10 @@ const AuthService = {
     const generatedGuardianCode = role === 'guardian'
       ? `BSP-${Math.floor(1000 + Math.random() * 9000)}`
       : (guardianCodeInput || '');
+
+    const resolvedTroopCode = role === 'leader'
+      ? (troopCodeInput || `TROOP-${Math.floor(1000 + Math.random() * 9000)}`)
+      : (matchedTroopLeader ? matchedTroopLeader.troopCode : troopCodeInput);
 
     const accountId = `acct-${role}-${Date.now()}`;
     const newAccount = {
@@ -240,8 +320,9 @@ const AuthService = {
       email,
       phone,
       role,
-      troop,
-      council,
+      troop: matchedTroopLeader ? matchedTroopLeader.troop : troop,
+      troopCode: resolvedTroopCode,
+      council: matchedTroopLeader ? matchedTroopLeader.council : council,
       patrol: role === 'leader' ? 'Troop Committee' : role === 'guardian' ? 'Parents Committee' : 'Kalayaan Patrol',
       rank: role === 'leader' ? 'Scout Leader' : role === 'guardian' ? 'Parent / Guardian' : 'Scout Candidate',
       avatar: role === 'leader' ? '🧭' : role === 'guardian' ? '🛡️' : '⚜️',
@@ -258,6 +339,7 @@ const AuthService = {
       credentialSalt: salt,
       passwordHash,
       pinHash: pinHash || passwordHash,
+      hasNumericPin: Boolean(pinHash),
       createdAt: new Date().toISOString()
     };
 
@@ -277,6 +359,7 @@ const AuthService = {
       pinUnlocks: {}
     };
     this._save();
+    this.logAuditEvent('REGISTER', `Created ${role} account (@${username})`);
 
     if (window.scoutState) {
       window.scoutState.activateUserAccount(newAccount, { createFresh: true });
@@ -409,7 +492,24 @@ const AuthService = {
     this._save();
   },
 
+  _pinAttempts: 0,
+  _pinCooldownUntil: 0,
+
+  getPinCooldownRemainingSec() {
+    if (!this._pinCooldownUntil || Date.now() >= this._pinCooldownUntil) return 0;
+    return Math.ceil((this._pinCooldownUntil - Date.now()) / 1000);
+  },
+
+  resetPinRateLimit() {
+    this._pinAttempts = 0;
+    this._pinCooldownUntil = 0;
+  },
+
   async verifyPinForRole(roleRequired, enteredPinRaw) {
+    const cooldown = this.getPinCooldownRemainingSec();
+    if (cooldown > 0) {
+      return { ok: false, lockedSec: cooldown };
+    }
     const pin = String(enteredPinRaw || '').trim();
     if (!pin) return false;
     const current = this.getCurrentAccount();
@@ -417,24 +517,33 @@ const AuthService = {
 
     const candidates = [];
     if (roleRequired === 'guardian') {
-      // Check linked Guardian first (by guardianId or guardianCode), then any Guardian if demo, then user's own PIN
+      // Check linked Guardian first (matching demo isolation boundary!), then user's own Recovery/Account PIN
       if (current.guardianId) {
-        const g = this.getAccounts().find(a => a.id === current.guardianId);
+        const g = this.getAccounts().find(a => a.id === current.guardianId && Boolean(a.isDemo) === Boolean(current.isDemo));
         if (g) candidates.push(g);
       }
       if (current.guardianCode) {
         this.getAccounts()
-          .filter(a => a.role === 'guardian' && a.guardianCode === current.guardianCode)
+          .filter(a => a.role === 'guardian' && Boolean(a.isDemo) === Boolean(current.isDemo) && a.guardianCode === current.guardianCode)
           .forEach(g => candidates.push(g));
       }
       candidates.push(current);
     } else if (roleRequired === 'leader') {
-      if (current.role === 'leader') {
+      if (current.isDemo) {
+        // Demo session allows Demo Leaders
+        this.getAccounts()
+          .filter(a => a.role === 'leader' && Boolean(a.isDemo))
+          .forEach(l => candidates.push(l));
+      } else if (current.role === 'leader') {
         candidates.push(current);
       } else {
-        // Check Leader accounts in the same troop or demo leader
+        // BUG 1 FIXED: Non-demo custom accounts ONLY validate non-demo Leaders in their own troop (NEVER Demo PIN 1936!)
         this.getAccounts()
-          .filter(a => a.role === 'leader')
+          .filter(a => {
+            if (a.role !== 'leader' || a.isDemo) return false;
+            if (current.troopCode && a.troopCode) return a.troopCode.toUpperCase() === current.troopCode.toUpperCase();
+            return !current.troop || (a.troop || '').toLowerCase() === current.troop.toLowerCase();
+          })
           .forEach(l => candidates.push(l));
       }
     }
@@ -445,6 +554,7 @@ const AuthService = {
       seen.add(candidate.id);
       const ok = await window.CryptoService.verifySecret(pin, candidate.credentialSalt, candidate.pinHash);
       if (ok) {
+        this.resetPinRateLimit();
         const sess = this.getSession();
         if (sess) {
           sess.pinUnlocks = sess.pinUnlocks || {};
@@ -452,8 +562,17 @@ const AuthService = {
           sess.lastActiveAt = Date.now();
           this._save();
         }
+        this.logAuditEvent('PIN_UNLOCKED', `Verified ${roleRequired} PIN`);
         return true;
       }
+    }
+
+    this._pinAttempts = (this._pinAttempts || 0) + 1;
+    if (this._pinAttempts >= 5) {
+      this._pinCooldownUntil = Date.now() + 60 * 1000;
+      this.logAuditEvent('PIN_LOCKOUT', `5 failed ${roleRequired} PIN tries; locked for 60s`);
+    } else {
+      this.logAuditEvent('PIN_FAILED', `Incorrect ${roleRequired} PIN attempt #${this._pinAttempts}`);
     }
     return false;
   },
