@@ -160,9 +160,10 @@ const TestSuite = {
       const origTopic = window.FirstAidVM.quizTopicId;
       window.FirstAidVM.startQuiz('lesson-3');
       const isBurnLesson = window.FirstAidVM.quizTopicId === 'lesson-3' && window.FirstAidVM.activeQuizQuestions.length >= 1;
+      const badgeOk = (window.FirstAidVM.lessons.find(l => l.id === 'lesson-3')?.badge || '').length > 0;
       window.FirstAidVM.startQuiz(origTopic || 'first_aid');
       window.FirstAidVM.activeTab = origTab;
-      this.assert('Lesson Quizzes: Lesson-specific quiz loads matching lesson questions', isBurnLesson, `Loaded=${window.FirstAidVM.quizTopicId}`);
+      this.assert('Lesson Quizzes: Lesson-specific quiz loads matching lesson & valid badge', isBurnLesson && badgeOk, `Loaded=${window.FirstAidVM.quizTopicId}`);
     }
 
     if (window.ExpeditionMapVM && window.VisayasDirectory) {

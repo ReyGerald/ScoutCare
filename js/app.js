@@ -333,11 +333,16 @@ const App = {
       this.navigateTo(hash, false);
     });
 
-    // Accessibility: Escape closes open modals; click backdrop closes compact/bottom-sheet modals
+    // Accessibility: Escape closes open modals; Enter/Space activates [role="button"]; backdrop click closes modal
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         const mc = document.getElementById('modal-container');
         if (mc && mc.innerHTML.trim()) mc.innerHTML = '';
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        e.target.click();
       }
     });
 

@@ -427,12 +427,15 @@ const ProfileVM = {
   APK_DOWNLOAD_URL: 'https://github.com/ReyGerald/ScoutCare/releases/latest/download/ScoutCare-PH.apk',
   RELEASES_URL: 'https://github.com/ReyGerald/ScoutCare/releases',
 
-  openConsentQrModal() {
+  openConsentQrModal(targetScoutId = null) {
     const state = window.scoutState.getState();
-    const user = state.currentUser || {};
-    const c = state.campConsent || {};
+    const targetSnap = (targetScoutId && window.AuthService) ? window.AuthService.getScoutVaultSnapshot(targetScoutId) : null;
+    const targetAcct = (targetScoutId && window.AuthService) ? window.AuthService.getAccounts().find(a => a.id === targetScoutId) : null;
+    const user = (targetSnap && targetSnap.currentUser) || targetAcct || state.currentUser || {};
+    const c = (targetSnap && targetSnap.campConsent) || state.campConsent || {};
+    const medsList = (targetSnap && targetSnap.medicines) || state.medicines || [];
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
-    const hasMeds = (state.medicines || []).filter(m => m.active).length > 0;
+    const hasMeds = medsList.filter(m => m.active).length > 0;
     const phToday = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().split('T')[0];
     const isExpired = c.expiresAt ? (phToday > c.expiresAt) : false;
     const isValid = Boolean(c.approved && !c.revoked && !isExpired);
@@ -440,6 +443,7 @@ const ProfileVM = {
     // Privacy check: NEVER include private medicine drug names in Consent QR!
     const payload = `CONSENT|${user.name}|BLOOD:${user.bloodType || 'N/A'}|ALL:${user.allergies || 'None'}|MEDS:${hasMeds ? 'YES' : 'NO'}|SOS:${user.guardianPhone || user.phone || '911'}|EXP:${c.expiresAt || 'UNSIGNED'}|SIG:${c.consentCode || 'NONE'}`;
     const svg = window.OfflineQR ? window.OfflineQR.toSvg(payload, 160) : '';
+    const passId = esc(targetScoutId || '');
 
     document.getElementById('modal-container').innerHTML = `
       <div class="modal-overlay" id="consent-qr-modal">
@@ -448,6 +452,7 @@ const ProfileVM = {
             <h3>🛡️ Camp Consent QR Pass</h3>
             <button class="modal-close" aria-label="Close" onclick="document.getElementById('consent-qr-modal')?.remove()">✕</button>
           </div>
+          <p style="font-weight:700; margin-bottom:4px;">${esc(user.name)} <small class="text-muted">(${esc(user.troop || 'Troop')})</small></p>
           <span class="status-pill ${isValid ? 'status-ok' : 'status-missing'}">
             ${c.revoked ? '❌ REVOKED' : isExpired ? '⚠️ EXPIRED' : isValid ? '✅ APPROVED BY GUARDIAN' : '⏳ AWAITING GUARDIAN PIN'}
           </span>
@@ -457,8 +462,8 @@ const ProfileVM = {
           </p>
           <div style="background:#FFF; display:inline-block; padding:8px; border-radius:10px; margin:0.35rem auto;">${svg}</div>
           <div class="modal-footer" style="justify-content:center; flex-wrap:wrap;">
-            ${!isValid ? `<button class="btn btn-sm btn-primary" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleSignConsent()">✍️ Sign w/ Guardian PIN</button>` : `<button class="btn btn-sm btn-outline-danger" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleRevokeConsent()">Revoke</button>`}
-            <button class="btn btn-sm btn-outline" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleLeaderCheckIn()">🧭 Leader Check-In</button>
+            ${!isValid ? `<button class="btn btn-sm btn-primary" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleSignConsent('${passId}')">✍️ Sign w/ Guardian PIN</button>` : `<button class="btn btn-sm btn-outline-danger" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleRevokeConsent('${passId}')">Revoke</button>`}
+            <button class="btn btn-sm btn-outline" onclick="document.getElementById('consent-qr-modal')?.remove();DashboardVM.handleLeaderCheckIn('${passId}')">🧭 Leader Check-In</button>
           </div>
         </div>
       </div>

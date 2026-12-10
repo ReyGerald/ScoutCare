@@ -2,6 +2,18 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.5.1] - Bug Fixes, Per-Scout Consent Sync & Responsive UI Polish
+### Fixed
+- **SVG Island-to-Dropdown Province Sync (`ExpeditionMapVM.js`):** Fixed broken element lookup (`exp-province-select`) so tapping Visayas islands on the offline SVG map keeps the Province filter dropdown synchronized and escapes destination labels safely.
+- **Per-Scout Vault Camp Consent & Leader Check-In (`state.js`, `DashboardVM.js`, `ProfileVM.js`):** Signing/revoking Camp Consent or Leader Camp Check-In now persists directly to the selected Scout's offline vault cleanly, with Manila (`UTC+8`) expiration checks enforced consistently on Scout, Guardian, and Leader screens.
+- **Lesson Quiz Badge & Select Display (`FirstAidVM.js`):** Fixed missing `sourceLesson.badge` lookup (`undefined` icon) and added the active lesson quiz option inside `#quiz-topic-select`.
+- **XSS Attribute Escaping & Date Fallbacks (`KitVM.js`, `TodoVM.js`, `IncidentsVM.js`, `EmergencyVM.js`, `AuthService.js`):** Escaped form/list inputs across Kit & To-Do modals, replaced stale hardcoded dates with PH campout/today dates, preserved custom To-Do assignees, added Guardian phone pre-fill in Emergency SMS links, and synced extra profile fields to `AuthService`.
+
+### Changed (UI/UX Redesign Polish)
+- **Bottom Sheet Ergonomics & Multi-Line Safety Toasts (`styles.css`):** Expanded mobile bottom sheets from `48dvh` to `78dvh` so forms never feel cramped on phones like Infinix GT 20 Pro, and wrapped safety toast text instead of truncating overdose alerts.
+- **Light Forest Chrome & 6-Tile Quick Camp Tools (`styles.css`, `DashboardVM.js`):** Added full Light Mode styling for headers/bottom navigation, refined active tab pill indicators and user avatar hero greeting, added keyboard `[role="button"]` activation (`app.js`), and surfaced all core tools (including To-Do Checklist, 10 Essentials & Training Videos) directly on Mobile Home.
+- **Cleaner Auth & Dead Markup Cleanup (`index.html`, `AuthVM.js`, `sw.js`):** Removed unreachable duplicate welcome/role sections in `index.html`, updated badge to `v1.5.1`, and bumped Service Worker cache to `scoutcare-ph-v11`.
+
 ## [1.5.0] - Friendly 6-Tab Redesign, Bug Fixes & 3-Role Safety Ecosystem
 ### Added
 - **Friendly 6-Tab Navigation & Role-Aware Dashboard (`index.html`, `app.js`, `DashboardVM.js`):** Consolidated mobile navigation into 6 comfortable tabs (`Home | Explore | First Aid | Kit | Meds | Profile`) merging Map & Trail Logbook under `Explore`; simplified Home with role-specific Scout, Guardian (multi-Scout switcher), and Leader overviews plus one compact Camp Readiness card.

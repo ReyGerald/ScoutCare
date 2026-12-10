@@ -34,21 +34,26 @@ const DashboardVM = {
     const activeHike = state.activeHike;
     const lost = state.lostScoutMode;
 
+    const phToday = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().split('T')[0];
+
     container.innerHTML = `
-      <div class="screen-header">
-        <div class="screen-title-group">
-          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">
-            <span class="badge-tag">🇵🇭 ${esc(user.troop)}</span>
-            <span class="badge-tag ${isDemo ? 'campout-spotlight-badge' : 'suitability-pill'}">
-              ${isDemo ? 'Demo' : '🔒 Private Locker'}
-            </span>
+      <div class="glass-card dash-hero-card">
+        <div class="dash-hero-main">
+          <div class="hero-user-avatar" aria-hidden="true">${esc(user.avatar || '⚜️')}</div>
+          <div class="screen-title-group">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:3px;">
+              <span class="badge-tag">🇵🇭 ${esc(user.troop)}</span>
+              <span class="badge-tag ${isDemo ? 'campout-spotlight-badge' : 'suitability-pill'}">
+                ${isDemo ? 'Demo' : '🔒 Private Locker'}
+              </span>
+            </div>
+            <h1 class="screen-title">Mabuhay, ${esc((user.name || 'Scout').split(' ')[0])}!</h1>
+            <p class="screen-subtitle">${esc(user.rank || 'Scout')} • ${esc((user.role || 'scout').toUpperCase())}</p>
           </div>
-          <h1 class="screen-title">Mabuhay, ${esc((user.name || 'Scout').split(' ')[0])}!</h1>
-          <p class="screen-subtitle">${esc(user.rank || 'Scout')} (${esc((user.role || 'scout').toUpperCase())})</p>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${isDemo ? `<button class="btn btn-sm btn-outline" onclick="App.openRoleModal()">Switch</button>` : ''}
-          <button class="btn btn-sm btn-outline" onclick="App.logoutAccount()">Log Out</button>
+        <div class="dash-hero-actions">
+          ${isDemo ? `<button class="btn btn-sm btn-outline" onclick="App.openRoleModal()">👥 Switch</button>` : ''}
+          <button class="btn btn-sm btn-outline" onclick="App.logoutAccount()">🚪 Log Out</button>
         </div>
       </div>
 
@@ -64,21 +69,26 @@ const DashboardVM = {
         </div>
       ` : ''}
 
-      ${isGuardian ? this.renderGuardianHome(state, user, adherence, kitStats, esc) : ''}
-      ${isLeader ? this.renderLeaderHome(state, user, kitStats, esc) : ''}
-      ${!isGuardian && !isLeader ? this.renderScoutHome(state, user, prep, kitStats, campout, activeHike, esc) : ''}
+      ${isGuardian ? this.renderGuardianHome(state, user, adherence, kitStats, phToday, esc) : ''}
+      ${isLeader ? this.renderLeaderHome(state, user, kitStats, phToday, esc) : ''}
+      ${!isGuardian && !isLeader ? this.renderScoutHome(state, user, prep, kitStats, campout, activeHike, phToday, esc) : ''}
 
       <!-- Unified Compact Camp Readiness Card -->
       <div class="glass-card camp-readiness-unified">
         <div class="card-header-flex">
-          <h3>⛺ Camp Readiness • ${esc(campout.title || 'Next Campout')}</h3>
-          <button class="btn btn-sm btn-outline" onclick="DashboardVM.openEditCampoutModal()">📅 ${esc(campout.date || 'Set Date')}</button>
+          <div>
+            <h3>⛺ Camp Readiness • ${esc(campout.title || 'Next Campout')}</h3>
+            <p class="text-muted" style="font-size:0.8rem; margin-top:2px;">
+              📍 ${esc(campout.location || 'Philippines')} • ${prep.daysToCampout > 0 ? `${prep.daysToCampout} days left` : prep.daysToCampout === 0 ? 'Campout Today!' : 'Ongoing'}
+            </p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-outline" onclick="App.navigateTo('videos')">▶️ Videos</button>
+            <button class="btn btn-sm btn-outline" onclick="DashboardVM.openEditCampoutModal()">📅 ${esc(campout.date || 'Set Date')}</button>
+          </div>
         </div>
-        <p class="text-muted" style="font-size:0.8rem; margin-bottom:0.65rem;">
-          📍 ${esc(campout.location || 'Philippines')} • ${prep.daysToCampout >= 0 ? `${prep.daysToCampout} days left` : 'Ongoing'}
-        </p>
 
-        <div class="prep-overview-card" style="box-shadow:none; background:transparent; border:none; padding:0; margin-bottom:0.5rem;">
+        <div class="prep-overview-card" style="box-shadow:none; background:transparent; border:none; padding:0; margin:0.65rem 0 0.5rem;">
           <div class="prep-ring-col">
             <div class="readiness-circle" style="background: conic-gradient(#F59E0B ${prep.overallPrepPercent * 3.6}deg, rgba(255,255,255,0.15) 0deg);">
               <div class="readiness-inner">
@@ -104,31 +114,41 @@ const DashboardVM = {
         </div>
 
         ${(kitStats.expired > 0 || kitStats.shoppingCount > 0) ? `
-          <div class="alert-box alert-warning" style="margin-top:0.45rem; cursor:pointer;" onclick="App.navigateTo('kit')">
+          <div class="alert-box alert-warning" style="margin-top:0.45rem; margin-bottom:0; cursor:pointer;" onclick="App.navigateTo('kit')">
             <span>🔔</span>
             <div><small><strong>${kitStats.expired} expired</strong> & <strong>${kitStats.shoppingCount} short</strong> supplies in your First-Aid Kit. Tap to inspect.</small></div>
           </div>
         ` : ''}
       </div>
 
-      <!-- Clean 4 Quick Tools -->
-      <div class="dashboard-metrics-grid">
-        <div class="glass-card metric-card" onclick="App.navigateTo('emergency')">
+      <!-- 6-Tile Quick Camp & Safety Tools (Full Mobile & Desktop Reach) -->
+      <div class="dashboard-metrics-grid quick-tools-grid-6">
+        <div class="glass-card metric-card" role="button" tabindex="0" onclick="App.navigateTo('emergency')">
           <div class="metric-icon">🚨</div>
           <div class="metric-title">SOS 911 / 143</div>
           <small class="text-muted">Lost Scout & DRABC</small>
         </div>
-        <div class="glass-card metric-card" onclick="App.navigateTo('trails')">
+        <div class="glass-card metric-card" role="button" tabindex="0" onclick="App.navigateTo('trails')">
           <div class="metric-icon">🥾</div>
           <div class="metric-title">Trail Logbook</div>
           <small class="text-muted">${activeHike ? 'Active Hike' : `${(state.completedTrails || []).length} logged`}</small>
         </div>
-        <div class="glass-card metric-card" onclick="App.navigateTo('camping')">
-          <div class="metric-icon">🌡️</div>
-          <div class="metric-title">PAGASA & Hazards</div>
-          <small class="text-muted">Heat Index Safety</small>
+        <div class="glass-card metric-card" role="button" tabindex="0" onclick="App.navigateTo('todo')">
+          <div class="metric-icon">✅</div>
+          <div class="metric-title">Packing To-Do</div>
+          <small class="text-muted">${prep.completedTasks}/${prep.totalTasks} done</small>
         </div>
-        <div class="glass-card metric-card" onclick="App.navigateTo('incidents')">
+        <div class="glass-card metric-card" role="button" tabindex="0" onclick="App.navigateTo('essentials')">
+          <div class="metric-icon">🧭</div>
+          <div class="metric-title">10 Essentials</div>
+          <small class="text-muted">${(state.checklists || []).filter(c => c.packed).length}/10 packed</small>
+        </div>
+        <div class="glass-card metric-card" role="button" tabindex="0" onclick="App.navigateTo('camping')">
+          <div class="metric-icon">🌡️</div>
+          <div class="metric-title">PAGASA & Heat</div>
+          <small class="text-muted">Signal & Hazard Guide</small>
+        </div>
+        <div class="glass-card metric-card" role="button" tabindex="0" onclick="App.navigateTo('incidents')">
           <div class="metric-icon">📝</div>
           <div class="metric-title">Incident Log</div>
           <small class="text-muted">${(state.incidentReports || []).length} reports</small>
@@ -137,11 +157,12 @@ const DashboardVM = {
     `;
   },
 
-  renderScoutHome(state, user, prep, kitStats, campout, activeHike, esc) {
+  renderScoutHome(state, user, prep, kitStats, campout, activeHike, phToday, esc) {
     const events = window.MedicineVM ? window.MedicineVM.getTodayDoseEvents() : [];
     const nextDose = events.find(e => e.status === 'due_now' || e.status === 'upcoming');
     const consent = state.campConsent || {};
-    const consentOk = Boolean(consent.approved && !consent.revoked);
+    const isExpired = consent.expiresAt ? (phToday > consent.expiresAt) : false;
+    const consentOk = Boolean(consent.approved && !consent.revoked && !isExpired);
     const scoutPackReady = prep.kitReadiness >= 80 && prep.overallPrepPercent >= 50;
 
     return `
@@ -167,7 +188,7 @@ const DashboardVM = {
           ` : `
             <p class="text-muted" style="margin:0.35rem 0;">${events.length > 0 ? 'All scheduled doses handled for today!' : 'No active prescriptions scheduled.'}</p>
           `}
-          <div style="margin-top:0.6rem; display:flex; gap:6px; flex-wrap:wrap;">
+          <div style="margin-top:0.65rem; display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-sm btn-outline" onclick="App.navigateTo('medicines')">Open Medicines</button>
             <button class="btn btn-sm btn-outline" onclick="App.navigateTo('explore')">🗺️ Explore Map & Trails</button>
           </div>
@@ -180,10 +201,10 @@ const DashboardVM = {
           </div>
           <div class="consent-3way-row" style="margin-top:0.5rem;">
             <span class="consent-pill ${scoutPackReady ? 'ok' : ''}">${scoutPackReady ? '✅' : '⏳'} Scout Ready</span>
-            <span class="consent-pill ${consentOk ? 'ok' : ''}">${consentOk ? '✅' : '⏳'} Parent Signed</span>
+            <span class="consent-pill ${consentOk ? 'ok' : ''}">${consentOk ? '✅' : isExpired ? '⚠️' : '⏳'} ${isExpired ? 'Expired' : 'Parent Signed'}</span>
             <span class="consent-pill ${consent.leaderCheckedIn ? 'ok' : ''}">${consent.leaderCheckedIn ? '✅' : '⏳'} Leader Check-In</span>
           </div>
-          <small class="text-muted" style="display:block; margin-top:0.4rem;">
+          <small class="text-muted" style="display:block; margin-top:0.45rem;">
             ${consentOk ? `Signed by ${esc(consent.signedBy)} (Valid until ${esc(consent.expiresAt)})` : 'Ask your Parent/Guardian to sign Camp Consent before leaving.'}
           </small>
         </div>
@@ -191,9 +212,10 @@ const DashboardVM = {
     `;
   },
 
-  renderGuardianHome(state, user, adherence, kitStats, esc) {
+  renderGuardianHome(state, user, adherence, kitStats, phToday, esc) {
     const linked = window.AuthService ? window.AuthService.getLinkedScoutsForGuardian(user) : [];
     const activeScout = linked.find(s => s.id === this.selectedGuardianScoutId) || linked[0] || null;
+    const targetId = activeScout ? activeScout.id : '';
     const snap = activeScout && window.AuthService ? window.AuthService.getScoutVaultSnapshot(activeScout.id) : null;
     const scoutConsent = (snap && snap.campConsent) || state.campConsent || {};
     const scoutHike = (snap && snap.activeHike) || state.activeHike || null;
@@ -204,7 +226,8 @@ const DashboardVM = {
       return { rate: logs.length ? Math.round((taken / logs.length) * 100) : 100, pendingAck: logs.filter(l => (l.status === 'missed' || l.status === 'skipped') && !l.parentAck).length };
     })() : { rate: adherence.adherenceRate, pendingAck: (state.doseLogs || []).filter(l => (l.status === 'missed' || l.status === 'skipped') && !l.parentAck).length };
     const pendingIncAck = ((snap?.incidentReports) || state.incidentReports || []).filter(r => !r.parentAck).length;
-    const consentOk = Boolean(scoutConsent.approved && !scoutConsent.revoked);
+    const isExpired = scoutConsent.expiresAt ? (phToday > scoutConsent.expiresAt) : false;
+    const consentOk = Boolean(scoutConsent.approved && !scoutConsent.revoked && !isExpired);
 
     return `
       <div class="glass-card" style="border-left:4px solid #10B981;">
@@ -246,10 +269,10 @@ const DashboardVM = {
             </p>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
               ${consentOk ? `
-                <button class="btn btn-sm btn-success" onclick="ProfileVM.openConsentQrModal()">✅ Consent Active • QR</button>
-                <button class="btn btn-sm btn-outline-danger" onclick="DashboardVM.handleRevokeConsent()">Revoke</button>
+                <button class="btn btn-sm btn-success" onclick="ProfileVM.openConsentQrModal('${esc(targetId)}')">✅ Consent Active • QR</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="DashboardVM.handleRevokeConsent('${esc(targetId)}')">Revoke</button>
               ` : `
-                <button class="btn btn-sm btn-primary" onclick="DashboardVM.handleSignConsent()">✍️ Sign Camp Consent</button>
+                <button class="btn btn-sm btn-primary" onclick="DashboardVM.handleSignConsent('${esc(targetId)}')">✍️ Sign Camp Consent</button>
               `}
               <button class="btn btn-sm btn-outline" onclick="App.navigateTo('medicines')">💊 Medicines</button>
             </div>
@@ -259,7 +282,7 @@ const DashboardVM = {
     `;
   },
 
-  renderLeaderHome(state, user, kitStats, esc) {
+  renderLeaderHome(state, user, kitStats, phToday, esc) {
     const unlocked = !window.AuthService || window.AuthService.isPinUnlocked('leader') || (state.settings?.pinLockEnabled === false);
     if (!unlocked) {
       return `
@@ -276,7 +299,6 @@ const DashboardVM = {
     const scouts = (state.users || []).filter(u => u.role === 'scout');
     const pendingReports = (state.incidentReports || []).filter(r => !r.approved).length;
     const gearOut = (state.patrolGear || []).filter(g => g.assignedScout && !g.assignedScout.includes('Quartermaster Store')).length;
-    const consent = state.campConsent || {};
 
     return `
       <div class="glass-card" style="border-left:4px solid var(--accent-gold);">
@@ -289,17 +311,23 @@ const DashboardVM = {
         </p>
 
         <div class="roster-cards-mobile" style="margin-top:0.55rem;">
-          ${scouts.length === 0 ? '<p class="text-muted">No Scouts registered in this Troop on this device yet.</p>' : scouts.map(s => `
+          ${scouts.length === 0 ? '<p class="text-muted">No Scouts registered in this Troop on this device yet.</p>' : scouts.map(s => {
+            const snap = window.AuthService ? window.AuthService.getScoutVaultSnapshot(s.id) : null;
+            const c = (snap && snap.campConsent) || state.campConsent || {};
+            const isExp = c.expiresAt ? (phToday > c.expiresAt) : false;
+            const parentSigned = Boolean(c.approved && !c.revoked && !isExp);
+            return `
             <div class="history-card-row" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <div>
-                <strong>${esc(s.name)}</strong> (${esc(s.patrol || 'Patrol')})<br>
+                <strong>${esc(s.name)}</strong> (${esc(s.patrol || 'Patrol')}) ${parentSigned ? '<span class="status-pill status-ok">Parent ✅</span>' : '<span class="status-pill status-low">No Consent</span>'}<br>
                 <small>Allergies: <span class="text-warning">${esc(s.allergies || 'None')}</span> • SOS: ${esc(s.guardianPhone || s.phone || 'N/A')}</small>
               </div>
-              <button class="btn btn-sm ${consent.leaderCheckedIn ? 'btn-success' : 'btn-outline'}" onclick="DashboardVM.handleLeaderCheckIn()">
-                ${consent.leaderCheckedIn ? '✅ Checked In' : '📋 Check In Scout'}
+              <button class="btn btn-sm ${c.leaderCheckedIn ? 'btn-success' : 'btn-outline'}" onclick="DashboardVM.handleLeaderCheckIn('${esc(s.id)}')">
+                ${c.leaderCheckedIn ? '✅ Checked In' : '📋 Check In Scout'}
               </button>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         <div style="margin-top:0.7rem; display:flex; gap:6px; flex-wrap:wrap;">
@@ -311,11 +339,11 @@ const DashboardVM = {
     `;
   },
 
-  handleSignConsent() {
+  handleSignConsent(targetScoutId = null) {
     const sign = () => {
       const user = window.scoutState.getState().currentUser;
-      const consent = window.scoutState.signCampConsent(user?.name || 'Parent / Guardian');
-      if (window.AuthService) window.AuthService.logAuditEvent('CONSENT_SIGNED', `Consent ${consent.consentCode}`);
+      const consent = window.scoutState.signCampConsent(user?.name || 'Parent / Guardian', targetScoutId || null);
+      if (window.AuthService) window.AuthService.logAuditEvent('CONSENT_SIGNED', `Consent ${consent.consentCode}${targetScoutId ? ` (${targetScoutId})` : ''}`);
       if (window.App) window.App.showToast(`✅ Camp Consent signed! QR Code ${consent.consentCode} ready.`, 'success');
     };
     if (window.AuthService && !window.AuthService.isPinUnlocked('guardian')) {
@@ -325,11 +353,11 @@ const DashboardVM = {
     sign();
   },
 
-  handleRevokeConsent() {
+  handleRevokeConsent(targetScoutId = null) {
     const revoke = () => {
       const user = window.scoutState.getState().currentUser;
-      window.scoutState.revokeCampConsent(user?.name || 'Parent / Guardian');
-      if (window.AuthService) window.AuthService.logAuditEvent('CONSENT_REVOKED', 'Camp consent revoked');
+      window.scoutState.revokeCampConsent(user?.name || 'Parent / Guardian', targetScoutId || null);
+      if (window.AuthService) window.AuthService.logAuditEvent('CONSENT_REVOKED', `Camp consent revoked${targetScoutId ? ` (${targetScoutId})` : ''}`);
       if (window.App) window.App.showToast('Camp Consent revoked.', 'warning');
     };
     if (window.AuthService && !window.AuthService.isPinUnlocked('guardian')) {
@@ -339,11 +367,11 @@ const DashboardVM = {
     revoke();
   },
 
-  handleLeaderCheckIn() {
+  handleLeaderCheckIn(targetScoutId = null) {
     const checkIn = () => {
       const user = window.scoutState.getState().currentUser;
-      window.scoutState.markLeaderCampCheckIn(user?.name || 'Scout Leader');
-      if (window.AuthService) window.AuthService.logAuditEvent('TROOP_CHECKIN', 'Leader marked scout checked into camp');
+      window.scoutState.markLeaderCampCheckIn(user?.name || 'Scout Leader', targetScoutId || null);
+      if (window.AuthService) window.AuthService.logAuditEvent('TROOP_CHECKIN', `Leader checked in scout${targetScoutId ? ` (${targetScoutId})` : ''}`);
       if (window.App) window.App.showToast('✅ Scout checked into camp roster!', 'success');
     };
     if (window.AuthService && !window.AuthService.isPinUnlocked('leader')) {

@@ -100,7 +100,7 @@ const IncidentsVM = {
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Scout Name *</label>
-                <input type="text" id="inc-scout" class="input-field" required value="Rey Gerald Timaan">
+                <input type="text" id="inc-scout" class="input-field" required value="${esc(user.role === 'scout' ? user.name : 'Rey Gerald Timaan')}">
               </div>
               <div class="form-group">
                 <label class="form-label">Reporting Leader *</label>
@@ -111,11 +111,11 @@ const IncidentsVM = {
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Date & Time (PH) *</label>
-                <input type="text" id="inc-date" class="input-field" required value="${phNow}">
+                <input type="text" id="inc-date" class="input-field" required value="${esc(phNow)}">
               </div>
               <div class="form-group">
                 <label class="form-label">Location *</label>
-                <input type="text" id="inc-location" class="input-field" required value="${window.scoutState.getState().campoutInfo?.location || 'Tanay Camp'}">
+                <input type="text" id="inc-location" class="input-field" required value="${esc(window.scoutState.getState().campoutInfo?.location || 'Tanay Camp')}">
               </div>
             </div>
 

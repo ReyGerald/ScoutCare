@@ -42,7 +42,7 @@ const AuthVM = {
       <div class="auth-portal-shell">
         <div class="glass-card auth-hero-card">
           <div class="auth-hero-emblem" aria-hidden="true">⚜️</div>
-          <h1 class="auth-title">ScoutCare PH <span class="badge-tag">v1.4.0</span></h1>
+          <h1 class="auth-title">ScoutCare PH <span class="badge-tag">v1.5.1</span></h1>
           <p class="text-muted">Offline First • Privacy First • Scout Safety First</p>
         </div>
 

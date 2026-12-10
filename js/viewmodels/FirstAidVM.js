@@ -438,8 +438,8 @@ const FirstAidVM = {
     const sourceLesson = this.quizSourceLessonId ? this.lessons.find(l => l.id === this.quizSourceLessonId) : null;
     const currentTopic = topics.find(t => t.id === topicId) || {
       title: sourceLesson ? `Lesson Check: ${sourceLesson.title}` : 'Scout Knowledge Quiz',
-      badge: sourceLesson ? sourceLesson.icon : '✍️',
-      desc: sourceLesson ? 'Lesson check quiz' : '10 randomized questions'
+      badge: sourceLesson ? (sourceLesson.badge || '🩺') : '✍️',
+      desc: sourceLesson ? `Lesson quiz (${sourceLesson.readTime})` : '10 randomized questions'
     };
     if (this.activeQuizQuestions.length === 0) {
       this.prepareShuffledQuiz(topicId);
@@ -460,6 +460,7 @@ const FirstAidVM = {
         <div class="form-group">
           <label class="form-label" for="quiz-topic-select">Select Scouting Quiz Topic (10 Topics • Randomized Order):</label>
           <select id="quiz-topic-select" class="input-field" onchange="FirstAidVM.startQuiz(this.value)">
+            ${sourceLesson ? `<option value="${sourceLesson.id}" selected>${sourceLesson.badge || '🩺'} Lesson Quiz: ${sourceLesson.title}</option>` : ''}
             ${topics.map(t => {
               const best = scores && scores[t.id] !== undefined ? ` — Best: ${scores[t.id]}%` : '';
               return `<option value="${t.id}" ${t.id === topicId ? 'selected' : ''}>${t.badge} ${t.title} (10 Qs${best})</option>`;

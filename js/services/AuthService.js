@@ -439,7 +439,7 @@ const AuthService = {
   syncCurrentAccountProfile(profilePatch) {
     const acct = this.getCurrentAccount();
     if (!acct) return;
-    const allowed = ['name', 'username', 'email', 'phone', 'troop', 'council', 'patrol', 'rank', 'avatar', 'bloodType', 'allergies', 'medicalConditions', 'guardianName', 'guardianPhone', 'emergencyContactPhone'];
+    const allowed = ['name', 'username', 'email', 'phone', 'troop', 'troopCode', 'council', 'patrol', 'rank', 'avatar', 'bloodType', 'allergies', 'medicalConditions', 'guardianName', 'guardianPhone', 'guardianCode', 'emergencyContactPhone', 'medOfficerName'];
     allowed.forEach(k => {
       if (profilePatch[k] !== undefined) acct[k] = profilePatch[k];
     });

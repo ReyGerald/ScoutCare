@@ -380,7 +380,10 @@ const KitVM = {
     }
     const g = (window.scoutState.getState().patrolGear || []).find(item => item.id === id);
     if (!g) return;
+    const state = window.scoutState.getState();
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const phToday = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().split('T')[0];
+    const defaultReturn = g.returnDate || state.campoutInfo?.date || phToday;
     document.getElementById('modal-container').innerHTML = `
       <div class="modal-overlay" id="kit-modal">
         <div class="modal-card glass-modal">
@@ -392,11 +395,11 @@ const KitVM = {
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label" for="gear-borrower">Scout / Patrol *</label>
-                <input type="text" id="gear-borrower" class="input-field" required value="Rey Gerald Timaan">
+                <input type="text" id="gear-borrower" class="input-field" required value="${esc(state.currentUser?.name || 'Scout')}">
               </div>
               <div class="form-group">
                 <label class="form-label" for="gear-return">Return Date *</label>
-                <input type="date" id="gear-return" class="input-field" required value="2026-12-08">
+                <input type="date" id="gear-return" class="input-field" required value="${esc(defaultReturn)}">
               </div>
             </div>
             <div class="modal-footer">
@@ -690,7 +693,9 @@ const KitVM = {
         </div>
 
         <div class="shopping-list-cards">
-          ${needed.map(item => {
+          ${(() => {
+            const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+            return needed.map(item => {
             const status = window.scoutState.getItemStatus(item);
             const req = item.requiredQuantity || item.minQuantity || 1;
             const buyQty = status === 'Expired' ? req : Math.max(1, req - item.quantity);
@@ -698,16 +703,16 @@ const KitVM = {
             return `
               <div class="shopping-row">
                 <div class="shopping-info">
-                  <span class="status-pill ${status === 'Expired' ? 'status-expired' : status === 'Missing' ? 'status-missing' : 'status-low'}">${status}</span>
-                  <strong>${item.name}</strong>
-                  <small class="text-muted">Buy: ${buyQty} ${item.unit} • ${item.category}</small>
+                  <span class="status-pill ${status === 'Expired' ? 'status-expired' : status === 'Missing' ? 'status-missing' : 'status-low'}">${esc(status)}</span>
+                  <strong>${esc(item.name)}</strong>
+                  <small class="text-muted">Buy: ${buyQty} ${esc(item.unit)} • ${esc(item.category)}</small>
                 </div>
-                <button class="btn btn-sm btn-success" onclick="KitVM.markPurchased('${item.id}')">
+                <button class="btn btn-sm btn-success" onclick="KitVM.markPurchased('${esc(item.id)}')">
                   ✅ ${window.I18n ? window.I18n.t('mark_purchased') : 'Mark Purchased'}
                 </button>
               </div>
             `;
-          }).join('')}
+          }).join(''); })()}
         </div>
       </div>
     `;
@@ -755,24 +760,25 @@ const KitVM = {
           notes: ''
         };
 
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const modalHtml = `
       <div class="modal-overlay" id="kit-modal">
         <div class="modal-card glass-modal">
           <div class="modal-header">
             <h3>${isEdit ? 'Edit Supply Item' : 'Add First-Aid Supply'}</h3>
-            <button class="modal-close" onclick="KitVM.closeModal()">✕</button>
+            <button class="modal-close" aria-label="Close" onclick="KitVM.closeModal()">✕</button>
           </div>
-          <form onsubmit="KitVM.handleFormSubmit(event, '${itemId || ''}')">
+          <form onsubmit="KitVM.handleFormSubmit(event, '${esc(itemId || '')}')">
             <div class="form-group">
               <label class="form-label">Item Name *</label>
-              <input type="text" id="supply-name" class="input-field" required placeholder="e.g. Betadine 10% Solution" value="${item.name}">
+              <input type="text" id="supply-name" class="input-field" required placeholder="e.g. Betadine 10% Solution" value="${esc(item.name)}">
             </div>
 
             <div class="form-group">
               <label class="form-label">Category *</label>
               <select id="supply-category" class="input-field" required>
                 ${['Wound Care and Bandaging', 'Medicines and Health Supplies', 'Philippine Outdoor & Tropical Supplies'].map(c => `
-                  <option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>
+                  <option value="${esc(c)}" ${item.category === c ? 'selected' : ''}>${esc(c)}</option>
                 `).join('')}
               </select>
             </div>
@@ -788,29 +794,29 @@ const KitVM = {
               </div>
               <div class="form-group">
                 <label class="form-label">Unit</label>
-                <input type="text" id="supply-unit" class="input-field" value="${item.unit || 'pcs'}">
+                <input type="text" id="supply-unit" class="input-field" value="${esc(item.unit || 'pcs')}">
               </div>
             </div>
 
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label">Expiration Date</label>
-                <input type="date" id="supply-expiry" class="input-field" value="${item.expiryDate || ''}">
+                <input type="date" id="supply-expiry" class="input-field" value="${esc(item.expiryDate || '')}">
               </div>
               <div class="form-group">
                 <label class="form-label">Storage Location</label>
-                <input type="text" id="supply-location" class="input-field" value="${item.location || ''}">
+                <input type="text" id="supply-location" class="input-field" value="${esc(item.location || '')}">
               </div>
             </div>
 
             <div class="form-group">
               <label class="form-label">Purpose / Intended Use</label>
-              <textarea id="supply-purpose" class="input-field" rows="2">${item.purpose || item.intendedUse || ''}</textarea>
+              <textarea id="supply-purpose" class="input-field" rows="2">${esc(item.purpose || item.intendedUse || '')}</textarea>
             </div>
 
             <div class="form-group">
               <label class="form-label">Notes</label>
-              <input type="text" id="supply-notes" class="input-field" value="${item.notes || ''}">
+              <input type="text" id="supply-notes" class="input-field" value="${esc(item.notes || '')}">
             </div>
 
             <div class="modal-footer">

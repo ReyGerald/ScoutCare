@@ -1543,7 +1543,29 @@ class StateManager {
     return log;
   }
 
-  signCampConsent(guardianName) {
+  _updateTargetCampConsent(targetScoutId, mutator) {
+    const curId = this.state?.currentUser?.id;
+    const isExternalTarget = targetScoutId && targetScoutId !== curId && window.StorageService && window.AuthService;
+    if (isExternalTarget) {
+      const targetAcct = window.AuthService.getAccounts().find(a => a.id === targetScoutId);
+      let vault = window.StorageService.loadVault(targetScoutId);
+      if (!vault && targetAcct) {
+        vault = this.buildFreshUserVault(targetAcct);
+      }
+      if (vault) {
+        vault.campConsent = mutator(vault.campConsent || {});
+        window.StorageService.saveVault(targetScoutId, vault);
+        this.state.campConsent = { ...vault.campConsent };
+        this.saveState();
+        return vault.campConsent;
+      }
+    }
+    this.state.campConsent = mutator(this.state.campConsent || {});
+    this.saveState();
+    return this.state.campConsent;
+  }
+
+  signCampConsent(guardianName, targetScoutId = null) {
     const phNowMs = Date.now() + (8 * 60 * 60 * 1000);
     const phNow = new Date(phNowMs);
     const signedAt = phNow.toISOString().replace('T', ' ').substring(0, 16);
@@ -1551,11 +1573,12 @@ class StateManager {
     const campExpMs = new Date(campDate + 'T23:59:59Z').getTime() + (2 * 24 * 3600 * 1000);
     const minValidMs = phNowMs + (7 * 24 * 3600 * 1000);
     const expiresAt = new Date(Number.isNaN(campExpMs) ? minValidMs : Math.max(campExpMs, minValidMs)).toISOString().split('T')[0];
-    this.state.campConsent = {
+    const signer = guardianName || this.state.currentUser?.guardianName || 'Parent / Guardian';
+    return this._updateTargetCampConsent(targetScoutId, () => ({
       campTitle: this.state.campoutInfo?.title || 'Scout Campout',
       campDate,
       approved: true,
-      signedBy: guardianName || this.state.currentUser?.guardianName || 'Parent / Guardian',
+      signedBy: signer,
       signedAt,
       expiresAt,
       revoked: false,
@@ -1563,35 +1586,29 @@ class StateManager {
       leaderCheckedIn: false,
       leaderCheckedInBy: '',
       leaderCheckedInAt: ''
-    };
-    this.saveState();
-    return this.state.campConsent;
+    }));
   }
 
-  revokeCampConsent(guardianName) {
+  revokeCampConsent(guardianName, targetScoutId = null) {
     const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
-    this.state.campConsent = {
-      ...(this.state.campConsent || {}),
+    return this._updateTargetCampConsent(targetScoutId, (prev) => ({
+      ...prev,
       approved: false,
       revoked: true,
       revokedBy: guardianName || 'Parent / Guardian',
       revokedAt: phNow,
       leaderCheckedIn: false
-    };
-    this.saveState();
-    return this.state.campConsent;
+    }));
   }
 
-  markLeaderCampCheckIn(leaderName) {
+  markLeaderCampCheckIn(leaderName, targetScoutId = null) {
     const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
-    this.state.campConsent = {
-      ...(this.state.campConsent || {}),
+    return this._updateTargetCampConsent(targetScoutId, (prev) => ({
+      ...prev,
       leaderCheckedIn: true,
       leaderCheckedInBy: leaderName || this.state.currentUser?.name || 'Scout Leader',
       leaderCheckedInAt: phNow
-    };
-    this.saveState();
-    return this.state.campConsent;
+    }));
   }
 
   activateLostScoutMode(payload) {

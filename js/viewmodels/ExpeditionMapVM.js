@@ -41,7 +41,7 @@ const ExpeditionMapVM = {
 
   setProvince(prov) {
     this.selectedProvince = prov;
-    const sel = document.getElementById('expedition-province-filter');
+    const sel = document.getElementById('exp-province-select');
     if (sel && sel.value !== prov) sel.value = prov;
     this.renderDynamicContentOnly();
   },
@@ -999,7 +999,9 @@ const ExpeditionMapVM = {
           <text x="560" y="190" fill="#a7f3d0" font-size="13" font-weight="bold">SAMAR</text>
 
           <!-- Interactive Destination Markers on Vector Map -->
-          ${destinations.map(dest => {
+          ${(() => {
+            const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+            return destinations.map(dest => {
             // Project lat/lng into SVG coordinates (Rough Visayas bounding box: Lat 9-13, Lng 121-126)
             const minLat = 9.0, maxLat = 12.8;
             const minLng = 121.5, maxLng = 125.8;
@@ -1011,16 +1013,16 @@ const ExpeditionMapVM = {
             const color = isSelected ? '#f59e0b' : '#10b981';
 
             return `
-              <g class="svg-map-pin" onclick="ExpeditionMapVM.selectDestination('${dest.id}')" style="cursor: pointer;">
+              <g class="svg-map-pin" onclick="ExpeditionMapVM.selectDestination('${esc(dest.id)}')" style="cursor: pointer;">
                 <circle cx="${x}" cy="${y}" r="${isSelected ? 8 : 5}" fill="${color}" stroke="#ffffff" stroke-width="1.5" filter="${isSelected ? 'url(#glow)' : ''}"/>
                 ${isSelected ? `
                   <text x="${x}" y="${y - 12}" fill="#f59e0b" font-size="11" font-weight="bold" text-anchor="middle" stroke="#000" stroke-width="2" paint-order="stroke fill">
-                    ${dest.name}
+                    ${esc(dest.name)}
                   </text>
                 ` : ''}
               </g>
             `;
-          }).join('')}
+          }).join(''); })()}
         </svg>
 
         <div class="vector-map-overlay-footer">

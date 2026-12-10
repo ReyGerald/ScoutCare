@@ -179,6 +179,8 @@ const TodoVM = {
 
   openEditModal(todoId) {
     const isEdit = !!todoId;
+    const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
+    const phToday = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().split('T')[0];
     const t = isEdit
       ? window.scoutState.getState().todos.find(x => x.id === todoId)
       : {
@@ -186,21 +188,23 @@ const TodoVM = {
           category: this.activeCategory !== 'All' ? this.activeCategory : 'Camping Equipment',
           priority: 'Medium',
           assignee: 'Self',
-          deadline: window.scoutState.getState().campoutInfo?.date || '2026-12-05',
+          deadline: window.scoutState.getState().campoutInfo?.date || phToday,
           notes: ''
         };
+    const stdAssignees = ['Self', 'Guardian', 'Leader'];
+    const customAssignee = t.assignee && !stdAssignees.includes(t.assignee);
 
     const modalHtml = `
       <div class="modal-overlay" id="todo-modal">
         <div class="modal-card glass-modal">
           <div class="modal-header">
             <h3>${isEdit ? 'Edit Preparation Task' : 'Add Custom Preparation Task'}</h3>
-            <button class="modal-close" onclick="TodoVM.closeModal()">✕</button>
+            <button class="modal-close" aria-label="Close" onclick="TodoVM.closeModal()">✕</button>
           </div>
-          <form onsubmit="TodoVM.handleSubmit(event, '${todoId || ''}')">
+          <form onsubmit="TodoVM.handleSubmit(event, '${esc(todoId || '')}')">
             <div class="form-group">
               <label class="form-label">Task Title *</label>
-              <input type="text" id="td-title" class="input-field" required placeholder="e.g. Pack waterproof dry bag" value="${t.title}">
+              <input type="text" id="td-title" class="input-field" required placeholder="e.g. Pack waterproof dry bag" value="${esc(t.title)}">
             </div>
 
             <div class="form-row-2">
@@ -208,7 +212,7 @@ const TodoVM = {
                 <label class="form-label">Category *</label>
                 <select id="td-category" class="input-field">
                   ${['First Aid Preparation', 'Camping Equipment', 'Food and Water', 'Scout Training and Preparation'].map(c => `
-                    <option value="${c}" ${t.category === c ? 'selected' : ''}>${c}</option>
+                    <option value="${esc(c)}" ${t.category === c ? 'selected' : ''}>${esc(c)}</option>
                   `).join('')}
                 </select>
               </div>
@@ -226,6 +230,7 @@ const TodoVM = {
               <div class="form-group">
                 <label class="form-label">Assign To</label>
                 <select id="td-assignee" class="input-field">
+                  ${customAssignee ? `<option value="${esc(t.assignee)}" selected>${esc(t.assignee)}</option>` : ''}
                   <option value="Self" ${t.assignee === 'Self' ? 'selected' : ''}>Self (Scout)</option>
                   <option value="Guardian" ${t.assignee === 'Guardian' ? 'selected' : ''}>Parent / Guardian</option>
                   <option value="Leader" ${t.assignee === 'Leader' ? 'selected' : ''}>Scout Leader / Patrol</option>
@@ -233,13 +238,13 @@ const TodoVM = {
               </div>
               <div class="form-group">
                 <label class="form-label">Deadline</label>
-                <input type="date" id="td-deadline" class="input-field" value="${t.deadline || ''}">
+                <input type="date" id="td-deadline" class="input-field" value="${esc(t.deadline || '')}">
               </div>
             </div>
 
             <div class="form-group">
               <label class="form-label">Notes</label>
-              <input type="text" id="td-notes" class="input-field" placeholder="Optional details..." value="${t.notes || ''}">
+              <input type="text" id="td-notes" class="input-field" placeholder="Optional details..." value="${esc(t.notes || '')}">
             </div>
 
             <div class="modal-footer">

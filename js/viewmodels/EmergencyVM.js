@@ -345,8 +345,11 @@ const EmergencyVM = {
 
   shareLocationSms() {
     if (!this.currentCoords) return;
-    const body = encodeURIComponent(`SCOUTCARE PH SOS: Scout needs assistance. GPS: Lat ${this.currentCoords.lat}, Lng ${this.currentCoords.lng} (±${this.currentCoords.accuracy}m).`);
-    window.location.href = `sms:?&body=${body}`;
+    const user = window.scoutState?.getState()?.currentUser || {};
+    const safeTel = window.Sanitizer ? window.Sanitizer.safeTel : (s => String(s || '').replace(/[^0-9+]/g, ''));
+    const phone = safeTel(user.guardianPhone || '');
+    const body = encodeURIComponent(`SCOUTCARE PH SOS: ${user.name || 'Scout'} needs assistance. GPS: Lat ${this.currentCoords.lat}, Lng ${this.currentCoords.lng} (±${this.currentCoords.accuracy}m).`);
+    window.location.href = phone ? `sms:${phone}?body=${body}` : `sms:?body=${body}`;
   }
 };
 

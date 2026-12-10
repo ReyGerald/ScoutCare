@@ -17,7 +17,7 @@
     <div class="host-branding">
       <span class="scout-fleur-icon" aria-hidden="true">⚜️</span>
       <span class="host-title"><strong>ScoutCare PH</strong></span>
-      <span class="host-badge">Laging Handa • v1.5.0</span>
+      <span class="host-badge">Laging Handa • v1.5.1</span>
       <span class="demo-host-pill">⚜️ Offline-First • BSP</span>
     </div>
     <div class="host-controls">
@@ -53,7 +53,7 @@
 
       <!-- Mobile/Tablet Top Bar (Hidden on wide desktop where Sidebar takes over) -->
       <nav class="phone-app-header" aria-label="Top App Header">
-        <div class="header-left" onclick="App.navigateTo('dashboard')" role="button" tabindex="0">
+        <div class="header-left" onclick="App.navigateTo('dashboard')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigateTo('dashboard');}" role="button" tabindex="0" aria-label="Go to ScoutCare PH Dashboard">
           <div class="scout-crest-mini" aria-hidden="true">⚜️</div>
           <div class="header-text-group">
             <span class="app-name">ScoutCare PH</span>
@@ -133,92 +133,7 @@
         <!-- Scrollable App Content -->
         <div class="phone-scroll-content" id="phone-scroll-content">
 
-        <!-- Welcome & Onboarding -->
-        <section class="view-screen" id="welcome-view">
-          <div class="onboarding-hero glass-card">
-            <div class="hero-emblem">⚜️</div>
-            <h1>Mabuhay! Welcome to ScoutCare PH</h1>
-            <p class="hero-tagline">"Laging Handa" — Philippine Boy Scout Camping Preparation, First-Aid Kit, & Medicine Safety.</p>
-          </div>
-
-          <div class="glass-card onboarding-features">
-            <div class="feature-item">
-              <span class="feat-icon">⛺</span>
-              <div>
-                <strong>Camping Prep & To-Do List:</strong>
-                <p>Track equipment, food, water, PAGASA signals, and Heat Index before every campout.</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <span class="feat-icon">🩹</span>
-              <div>
-                <strong>Philippine First-Aid Kit:</strong>
-                <p>Betadine, Hydrite ORS, DEET, expiration alerts, and automated shopping list.</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <span class="feat-icon">💊</span>
-              <div>
-                <strong>Safe Medicine Reminders:</strong>
-                <p>Physician-prescribed alerts with strict overdose & double-dose safety warnings.</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <span class="feat-icon">🚨</span>
-              <div>
-                <strong>Philippine Emergency SOS:</strong>
-                <p>One-tap 911, Red Cross 143, DOH 1555, NDRRMC 8911, GPS, and 3-blast whistle.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="onboarding-actions">
-            <button class="btn btn-primary btn-lg" onclick="App.navigateTo('dashboard')">
-              Open Camping Prep Dashboard →
-            </button>
-            <button class="btn btn-outline" onclick="App.navigateTo('roles')">
-              Select BSP Role (Scout / Guardian / Leader)
-            </button>
-          </div>
-        </section>
-
-        <!-- Role Selection -->
-        <section class="view-screen" id="roles-view">
-          <div class="screen-header">
-            <div class="screen-title-group">
-              <span class="badge-tag">Account Roles</span>
-              <h1 class="screen-title">Select Your BSP Role</h1>
-            </div>
-          </div>
-          <div class="role-cards-grid">
-            <div class="role-select-card glass-card" onclick="App.switchUserAccount('scout-1')">
-              <div class="role-card-avatar">⚜️</div>
-              <div class="role-card-info">
-                <h4>Rey Gerald Timaan</h4>
-                <span class="role-badge-tag">SCOUT</span>
-                <p class="text-muted">Scout Candidate • Troop 101-BSP, Tagbilaran City Council</p>
-              </div>
-            </div>
-            <div class="role-select-card glass-card" onclick="App.switchUserAccount('guardian-1')">
-              <div class="role-card-avatar">🛡️</div>
-              <div class="role-card-info">
-                <h4>Mary Grace Timaan</h4>
-                <span class="role-badge-tag">GUARDIAN</span>
-                <p class="text-muted">Troop 101-BSP Parents Committee • Authorized Caregiver</p>
-              </div>
-            </div>
-            <div class="role-select-card glass-card" onclick="App.switchUserAccount('leader-1')">
-              <div class="role-card-avatar">🧭</div>
-              <div class="role-card-info">
-                <h4>Rochel Agad</h4>
-                <span class="role-badge-tag">LEADER</span>
-                <p class="text-muted">Troop 101-BSP, Jagna Bohol Council • Senior Scoutmaster</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Core Views -->
+        <!-- Core Views (All Onboarding, Login, Registration & Roles handled by AuthVM) -->
         <section class="view-screen" id="auth-view"></section>
         <section class="view-screen active" id="dashboard-view"></section>
         <section class="view-screen" id="expedition-view"></section>
