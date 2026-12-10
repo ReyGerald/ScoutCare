@@ -77,8 +77,10 @@ const TrailVM = {
     let lat = 9.65, lng = 123.85;
     if (this.startMode === 'existing' && window.VisayasDirectory) {
       const selId = document.getElementById('trail-existing-select')?.value || this.preselectedTrailId;
-      const dest = window.VisayasDirectory.getDestinationById(selId) || window.VisayasDirectory.getAllDestinations()[0];
-      if (dest) {
+      const dest = (typeof window.VisayasDirectory.getAnyTrailTargetById === 'function'
+        ? window.VisayasDirectory.getAnyTrailTargetById(selId)
+        : window.VisayasDirectory.getDestinationById(selId)) || window.VisayasDirectory.getAllDestinations()[0];
+      if (dest && dest.coordinates) {
         lat = dest.coordinates.lat;
         lng = dest.coordinates.lng;
       }
@@ -191,7 +193,11 @@ const TrailVM = {
                   <span class="meta-tag">⏱️ ${t.durationHours} hrs</span>
                   ${t.elevationGainM ? `<span class="meta-tag">⛰️ +${t.elevationGainM}m</span>` : ''}
                   <span class="meta-tag">📌 ${t.waypointCount || 0} waypoints</span>
+                  ${t.rosterConfirmedReturn ? `<span class="status-pill status-ok">🧭 Confirmed by ${esc(t.rosterConfirmedBy || 'Captain')}</span>` : ''}
                   ${t.companions ? `<span class="meta-tag">👥 ${esc(t.companions)}</span>` : ''}
+                </div>
+                <div style="margin-top:6px;">
+                  <a class="btn btn-sm btn-outline" href="${window.TrailService ? window.TrailService.buildSmsUri(null, window.TrailService.buildSafeReturnSmsText(t)) : '#'}">📲 Send Safe Return SMS</a>
                 </div>
                 ${t.notes ? `<p class="text-muted" style="font-size:0.8rem; margin-top:4px;">📝 ${esc(t.notes)}</p>` : ''}
               </div>
@@ -375,7 +381,8 @@ const TrailVM = {
             ${active.gpsTrackingActive ? '⏸️ Pause Auto-GPS' : '▶️ Resume Auto-GPS'}
           </button>
           <button class="btn btn-sm btn-outline-light" onclick="TrailVM.openWaypointModal()">📌 Waypoint (${waypoints.length})</button>
-          <a class="btn btn-sm btn-outline" href="${window.TrailService.buildSmsUri(active, window.TrailService.buildHikeStartSmsText(active))}" onclick="TrailVM.handleSmsOpened()">📲 Notify Start SMS</a>
+          <a class="btn btn-sm btn-outline" href="${window.TrailService.buildSmsUri(active, window.TrailService.buildHikeStartSmsText(active))}" onclick="TrailVM.handleSmsOpened()">📲 Start SMS</a>
+          <a class="btn btn-sm btn-outline" href="${window.TrailService.buildSmsUri(active, window.TrailService.buildCheckpointSmsText(active))}" onclick="TrailVM.handleSmsOpened()">📍 Checkpoint SMS</a>
           <button class="btn btn-sm btn-outline-danger" onclick="TrailVM.confirmDiscardHike()">🗑️ Discard Hike</button>
         </div>
         <div style="margin-top:0.45rem; font-size:0.75rem; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">

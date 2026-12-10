@@ -594,7 +594,7 @@ const App = {
         this.showToast('Restored from backup!', 'success');
         this.navigateTo('dashboard');
       } else {
-        alert('Invalid ScoutCare PH JSON backup file.');
+        this.showToast('Invalid ScoutCare PH JSON backup file.', 'danger', 3500);
       }
     };
     reader.readAsText(file);

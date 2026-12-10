@@ -2502,3 +2502,359 @@ body.auth-locked .desktop-sidebar {
   font-weight: 600;
   line-height: 1.25;
 }
+
+/* ==========================================================================
+   v1.6.0: MISSING UTILITY CLASSES + COMPACT ABOVE-THE-FOLD FA / KIT / MEDS
+   ========================================================================== */
+.mb-1 { margin-bottom: 0.35rem; }
+.mb-2 { margin-bottom: 0.65rem; }
+.mb-3 { margin-bottom: 0.95rem; }
+.mt-1 { margin-top: 0.35rem; }
+.mt-2 { margin-top: 0.65rem; }
+.mt-3 { margin-top: 0.95rem; }
+.d-flex { display: flex; }
+.align-items-center { align-items: center; }
+.justify-content-between { justify-content: space-between; }
+.text-right { text-align: right; }
+.text-sm { font-size: 0.82rem; }
+.font-bold { font-weight: 800; }
+
+/* Fix Patrol Gear search icon overlap */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-box .input-search {
+  padding-left: 2.2rem;
+  padding-right: 2.1rem;
+}
+
+/* Empty States, Status Chips & Privacy Cards */
+.empty-state-box {
+  text-align: center;
+  padding: 1.4rem 1rem;
+}
+.empty-icon {
+  font-size: 2.2rem;
+  margin-bottom: 0.4rem;
+}
+.btn-group-right {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+.chip-alert.active-chip {
+  outline: 2px solid var(--accent-gold);
+  background: rgba(245, 158, 11, 0.22);
+}
+.chip-expired { border-color: rgba(239, 68, 68, 0.55); color: #FCA5A5; }
+.chip-expiring { border-color: rgba(245, 158, 11, 0.55); color: #FDE68A; }
+.chip-low { border-color: rgba(245, 158, 11, 0.45); color: #FDE68A; }
+.chip-missing { border-color: rgba(248, 113, 113, 0.55); color: #FECACA; }
+[data-theme="light"] .chip-expired, [data-theme="light"] .chip-missing { color: #B91C1C; }
+[data-theme="light"] .chip-expiring, [data-theme="light"] .chip-low { color: #92400E; }
+
+.readiness-status-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+.readiness-info { flex: 1; min-width: 0; }
+.readiness-meter { flex-shrink: 0; }
+
+/* Compact First Aid Lesson Chips & Protocol */
+.lesson-quick-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 0.55rem;
+  scrollbar-width: none;
+}
+.lesson-quick-strip::-webkit-scrollbar { display: none; }
+.lesson-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  color: var(--text-secondary);
+  padding: 0.4rem 0.72rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  min-height: 36px;
+  transition: all 0.14s ease;
+}
+.lesson-chip.active {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #082018;
+}
+.compact-lesson-card { padding: 0.85rem; }
+.lesson-header-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+.lesson-badge-large {
+  font-size: 2rem;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.lesson-title-meta { flex: 1; min-width: 0; }
+.compact-step {
+  padding: 0.55rem 0.65rem;
+  margin-bottom: 0.45rem;
+}
+.compact-step .step-tip-callout {
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.75rem;
+}
+
+/* Quizzes, Rationale & Earned Badges */
+.quiz-score-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  margin-bottom: 0.85rem;
+}
+.score-passed { background: rgba(34, 197, 94, 0.2); border: 1px solid rgba(74, 222, 128, 0.45); }
+.score-failed { background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(251, 191, 36, 0.45); }
+.score-number { font-size: 1.65rem; font-weight: 900; color: var(--accent-sun); flex-shrink: 0; }
+[data-theme="light"] .score-number { color: #065F46; }
+.rationale-box {
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  background: rgba(2, 132, 199, 0.16);
+  border-left: 3px solid #38BDF8;
+}
+.badge-unlocked {
+  border-color: rgba(74, 222, 128, 0.55);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.16);
+}
+
+/* Compact Kit Cards & Collapsible Advisory */
+.compact-kit-banner {
+  padding: 0.72rem 0.85rem;
+  margin-bottom: 0.55rem;
+}
+.readiness-circle-sm {
+  width: 62px;
+  height: 62px;
+}
+.readiness-circle-sm .readiness-inner {
+  width: 48px;
+  height: 48px;
+}
+.readiness-circle-sm .readiness-val { font-size: 1rem; }
+.readiness-circle-sm .readiness-tag { font-size: 0.56rem; }
+
+.compact-advisory {
+  background: rgba(180, 83, 9, 0.25);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-left: 4px solid var(--accent-gold);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.7rem;
+  font-size: 0.77rem;
+  color: var(--text-primary);
+}
+.compact-advisory summary {
+  cursor: pointer;
+  list-style: none;
+}
+.compact-advisory summary::-webkit-details-marker { display: none; }
+
+.kit-items-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+@media (min-width: 768px) {
+  .kit-items-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.kit-card-compact {
+  padding: 0.72rem 0.85rem;
+  margin-bottom: 0;
+}
+.kit-card-compact .step-btn {
+  width: 32px;
+  height: 32px;
+  font-size: 1rem;
+}
+.kit-card-compact .step-val {
+  min-width: 28px;
+  font-size: 0.86rem;
+}
+.kit-card-compact .kit-item-actions {
+  padding-top: 0.4rem;
+}
+.kit-card-compact .btn-sm, .kit-card-compact .btn-icon-danger {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.76rem;
+}
+
+/* Compact Medicine Screen Above-the-Fold */
+.med-compact-hero {
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 0.55rem;
+}
+.med-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.stat-circle-sm {
+  width: 58px;
+  height: 58px;
+}
+.stat-circle-sm .stat-number { font-size: 1rem; }
+.stat-circle-sm .stat-label { font-size: 0.58rem; }
+.adherence-chips {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.badge-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+}
+.chip-taken { background: rgba(34, 197, 94, 0.22); color: #86EFAC; }
+.chip-skipped { background: rgba(156, 163, 175, 0.22); color: #E5E7EB; }
+.chip-missed { background: rgba(220, 38, 38, 0.28); color: #FECACA; }
+[data-theme="light"] .chip-taken { color: #14532D; }
+[data-theme="light"] .chip-skipped { color: #334155; }
+[data-theme="light"] .chip-missed { color: #7F1D1D; }
+
+.compact-safety-ribbon {
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.55rem;
+  border-radius: 12px;
+}
+.compact-safety-ribbon .safety-content { flex: 1; min-width: 0; }
+
+.today-doses-list, .prescriptions-list, .videos-cards-stack, .incidents-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+@media (min-width: 768px) {
+  .today-doses-list, .prescriptions-list, .videos-cards-stack {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.7rem;
+  }
+}
+
+.compact-dose-card {
+  padding: 0.72rem 0.85rem;
+  margin-bottom: 0;
+}
+.dose-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+.dose-time-pill {
+  background: rgba(245, 158, 11, 0.2);
+  color: var(--accent-sun);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 8px;
+}
+[data-theme="light"] .dose-time-pill { color: #92400E; }
+.dose-med-name { font-size: 0.96rem; margin: 0; }
+.dose-dosage-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+}
+[data-theme="light"] .dose-dosage-tag { background: rgba(27, 67, 50, 0.1); }
+.dose-card-footer {
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--glass-border);
+}
+.dose-action-buttons {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.dose-action-buttons .btn { flex: 1 1 auto; }
+.dose-confirmed-badge {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #4ADE80;
+}
+[data-theme="light"] .dose-confirmed-badge { color: #15803D; }
+
+.prescription-card, .video-resource-card, .incident-card {
+  margin-bottom: 0;
+  padding: 0.85rem;
+}
+.presc-header, .video-card-top, .incident-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 0.45rem;
+  flex-wrap: wrap;
+}
+.presc-footer, .video-card-footer, .inc-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--glass-border);
+}
+.first-aid-applied-box {
+  background: rgba(16, 185, 129, 0.14);
+  border-left: 3px solid #10B981;
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  margin: 0.4rem 0;
+  font-size: 0.82rem;
+}
+.privacy-lock-card {
+  text-align: center;
+  padding: 1.4rem 1rem;
+}
+.privacy-lock-icon { font-size: 2.3rem; margin-bottom: 0.4rem; }
+.lifecycle-banner-card {
+  border-left: 4px solid #38BDF8;
+  cursor: pointer;
+}

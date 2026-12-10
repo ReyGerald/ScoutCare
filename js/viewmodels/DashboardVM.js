@@ -164,18 +164,35 @@ const DashboardVM = {
     const isExpired = consent.expiresAt ? (phToday > consent.expiresAt) : false;
     const consentOk = Boolean(consent.approved && !consent.revoked && !isExpired);
     const scoutPackReady = prep.kitReadiness >= 80 && prep.overallPrepPercent >= 50;
+    const lc = window.TrailService ? window.TrailService.getScoutLifecycleStage(state, user) : { key: 'ready', icon: '⛺', label: 'Ready for Camp', pillClass: 'status-ok' };
 
     return `
-      ${activeHike ? `
-        <div class="glass-card trail-active-dash-banner" onclick="App.navigateTo('trails')" role="button" tabindex="0">
+      <div class="glass-card lifecycle-banner-card ${lc.key === 'overdue' ? 'trail-overdue-card' : ''}" onclick="App.navigateTo('trails')" role="button" tabindex="0">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
-            <span class="badge-tag campout-spotlight-badge">📍 ON TRAIL • LOCATION RECORDING</span>
-            <h3 style="margin:4px 0 2px 0;">${esc(activeHike.trailName)}</h3>
-            <small class="text-muted">Expected Return: <strong>${esc(activeHike.expectedReturnStr || 'N/A')}</strong> • ${(activeHike.breadcrumbs || []).length} GPS points</small>
+            <span class="status-pill ${esc(lc.pillClass)}">${lc.icon} ${esc(lc.label)}</span>
+            ${lc.key === 'overdue' ? `
+              <h3 style="margin:4px 0 2px 0; color:#FCA5A5;">🚨 Overdue Return: ${esc(lc.trailName)} (+${esc(lc.overdueLabel)})</h3>
+              <small class="text-muted">Check in immediately or send pre-filled SOS SMS to Guardian & Captain.</small>
+            ` : (lc.key === 'expedition' || lc.key === 'checkpoint') ? `
+              <h3 style="margin:4px 0 2px 0;">${esc(lc.trailName)}</h3>
+              <small class="text-muted">
+                ${lc.latestCheckpoint ? `Checkpoint: <strong>${esc(lc.latestCheckpoint.status)}</strong> (${esc(lc.latestCheckpoint.time)}) • ` : ''}
+                Return: <strong>${esc(lc.expectedReturnStr)}</strong> (${esc(lc.timeLeftLabel)} left)
+              </small>
+            ` : lc.key === 'returned' ? `
+              <h3 style="margin:4px 0 2px 0;">🏁 Safely Returned: ${esc(lc.lastCompleted.trailName)}</h3>
+              <small class="text-muted">
+                ${lc.lastCompleted.distanceKm} km (${lc.lastCompleted.durationHours} hrs) • ${lc.rosterConfirmed ? `✅ Captain Confirmed (${esc(lc.rosterConfirmedBy)})` : '⏳ Pending Captain Roster Close-Out'}
+              </small>
+            ` : `
+              <h3 style="margin:4px 0 2px 0;">Camp Readiness ${prep.overallPrepPercent}%</h3>
+              <small class="text-muted">${scoutPackReady && consentOk ? 'All set — tap to start Trail Logbook when departing.' : 'Finish packing & obtain Parent Consent before departing.'}</small>
+            `}
           </div>
-          <span class="btn btn-sm btn-primary">Open Trail →</span>
+          <span class="btn btn-sm btn-primary">${activeHike ? 'Check In →' : 'Open Trails →'}</span>
         </div>
-      ` : ''}
+      </div>
 
       <div class="dashboard-desktop-grid">
         <div class="glass-card">
@@ -202,7 +219,7 @@ const DashboardVM = {
           <div class="consent-3way-row" style="margin-top:0.5rem;">
             <span class="consent-pill ${scoutPackReady ? 'ok' : ''}">${scoutPackReady ? '✅' : '⏳'} Scout Ready</span>
             <span class="consent-pill ${consentOk ? 'ok' : ''}">${consentOk ? '✅' : isExpired ? '⚠️' : '⏳'} ${isExpired ? 'Expired' : 'Parent Signed'}</span>
-            <span class="consent-pill ${consent.leaderCheckedIn ? 'ok' : ''}">${consent.leaderCheckedIn ? '✅' : '⏳'} Leader Check-In</span>
+            <span class="consent-pill ${consent.leaderCheckedIn ? 'ok' : ''}">${consent.leaderCheckedIn ? '✅' : '⏳'} Captain Check-In</span>
           </div>
           <small class="text-muted" style="display:block; margin-top:0.45rem;">
             ${consentOk ? `Signed by ${esc(consent.signedBy)} (Valid until ${esc(consent.expiresAt)})` : 'Ask your Parent/Guardian to sign Camp Consent before leaving.'}
@@ -217,9 +234,12 @@ const DashboardVM = {
     const activeScout = linked.find(s => s.id === this.selectedGuardianScoutId) || linked[0] || null;
     const targetId = activeScout ? activeScout.id : '';
     const snap = activeScout && window.AuthService ? window.AuthService.getScoutVaultSnapshot(activeScout.id) : null;
-    const scoutConsent = (snap && snap.campConsent) || state.campConsent || {};
-    const scoutHike = (snap && snap.activeHike) || state.activeHike || null;
-    const lastPt = scoutHike?.breadcrumbs?.slice(-1)[0] || null;
+    const targetState = snap || state;
+    const scoutConsent = targetState.campConsent || {};
+    const lc = window.TrailService ? window.TrailService.getScoutLifecycleStage(targetState, activeScout) : { key: 'ready', icon: '⛺', label: 'Ready for Camp', pillClass: 'status-ok' };
+    const sTodos = targetState.todos || [];
+    const sTodoPct = sTodos.length ? Math.round((sTodos.filter(t => t.completed).length / sTodos.length) * 100) : 100;
+    const sLessons = (targetState.learningProgress?.completedLessons || []).length;
     const scoutAdherence = snap ? (() => {
       const logs = snap.doseLogs || [];
       const taken = logs.filter(l => l.status === 'taken').length;
@@ -232,7 +252,10 @@ const DashboardVM = {
     return `
       <div class="glass-card" style="border-left:4px solid #10B981;">
         <div class="card-header-flex">
-          <h3>🛡️ Parent / Guardian Check-In</h3>
+          <div>
+            <h3>🛡️ Parent / Guardian Monitor</h3>
+            <small class="text-muted">Live local-vault status across all 5 expedition stages</small>
+          </div>
           ${user.guardianCode ? `<span class="badge-tag">Code: ${esc(user.guardianCode)}</span>` : ''}
         </div>
 
@@ -245,20 +268,41 @@ const DashboardVM = {
           </div>
         ` : `<p class="text-muted">Share your Guardian Code <code>${esc(user.guardianCode || 'BSP-1014')}</code> when a Scout registers on this device.</p>`}
 
-        <div class="dashboard-desktop-grid" style="margin-top:0.6rem; margin-bottom:0;">
+        ${lc.key === 'overdue' ? `
+          <div class="alert-box alert-emergency" role="alert" style="margin-top:0.4rem;">
+            <span>🚨</span>
+            <div>
+              <strong>OVERDUE ALERT: ${esc(activeScout?.name || 'Scout')} passed ${esc(lc.expectedReturnStr)} (+${esc(lc.overdueLabel)})!</strong>
+              <div><small>Last GPS: ${lc.lastPt ? `${lc.lastPt.lat}, ${lc.lastPt.lng}` : 'Pending'} • Call 911 / Captain if unreachable.</small></div>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="dashboard-desktop-grid" style="margin-top:0.55rem; margin-bottom:0;">
           <div class="glass-inset" style="padding:0.75rem; border-radius:12px;">
-            <strong>📍 Last Known Trail & Location</strong>
-            ${scoutHike ? `
-              <p style="font-size:0.84rem; margin:4px 0;">
-                <span class="status-pill status-ok">ON TRAIL (Local Device)</span><br>
-                <strong>Trail:</strong> ${esc(scoutHike.trailName)}<br>
-                <strong>Planned:</strong> ${esc(scoutHike.plannedDestination?.name || scoutHike.trailName)}<br>
-                <strong>Last GPS:</strong> ${lastPt ? `${lastPt.lat}, ${lastPt.lng} (${esc(lastPt.timestamp)})` : 'Trailhead pending'}
-                ${Number.isFinite(scoutHike.lastBatteryPct) ? ` • 🔋 ${scoutHike.lastBatteryPct}%` : ''}
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <strong>📍 Expedition Stage & Location</strong>
+              <span class="status-pill ${esc(lc.pillClass)}">${lc.icon} ${esc(lc.label)}</span>
+            </div>
+            ${(lc.key === 'expedition' || lc.key === 'checkpoint' || lc.key === 'overdue') ? `
+              <p style="font-size:0.82rem; margin:4px 0;">
+                <strong>Trail:</strong> ${esc(lc.trailName)} (Planned: ${esc(lc.plannedRoute)})<br>
+                ${lc.latestCheckpoint ? `<strong>Last Checkpoint:</strong> ${esc(lc.latestCheckpoint.status)} (${esc(lc.latestCheckpoint.time)})<br>` : ''}
+                <strong>Last GPS:</strong> ${lc.lastPt ? `${lc.lastPt.lat}, ${lc.lastPt.lng}` : 'Trailhead pending'}
+                ${Number.isFinite(lc.batteryPct) ? ` • 🔋 ${lc.batteryPct}%` : ''}
               </p>
-              <button class="btn btn-sm btn-outline" onclick="App.navigateTo('trails')">🗺️ View Route on Map</button>
+              <button class="btn btn-sm btn-outline" onclick="App.navigateTo('trails')">🗺️ View Route & Waypoints</button>
+            ` : lc.key === 'returned' ? `
+              <p style="font-size:0.82rem; margin:4px 0;">
+                <strong>Returned From:</strong> ${esc(lc.lastCompleted.trailName)} (${esc(lc.lastCompleted.date)})<br>
+                📏 ${lc.lastCompleted.distanceKm} km • ⏱️ ${lc.lastCompleted.durationHours} hrs<br>
+                ${lc.rosterConfirmed ? `✅ Confirmed by ${esc(lc.rosterConfirmedBy)}` : '⏳ Waiting Captain Roster Confirmation'}
+              </p>
             ` : `
-              <p class="text-muted" style="font-size:0.82rem; margin:4px 0;">No active hike on this device. Status: NOT ON TRAIL.</p>
+              <p style="font-size:0.82rem; margin:4px 0;">
+                <strong>Ready for Camp:</strong> Tasks ${sTodoPct}% • Lessons ${sLessons}/10<br>
+                Status: Waiting trailhead check-in.
+              </p>
             `}
           </div>
 
@@ -287,9 +331,9 @@ const DashboardVM = {
     if (!unlocked) {
       return `
         <div class="glass-card" style="border-left:4px solid var(--accent-gold);">
-          <h3>🧭 Scoutmaster Troop Roster</h3>
-          <p class="text-muted">Enter your Leader PIN to view Scout check-ins, pending incident approvals, and Patrol gear on loan.</p>
-          <button class="btn btn-primary" onclick="AuthService.requirePin('leader', 'Open Leader Troop Management', () => DashboardVM.render())">
+          <h3>🧭 Captain / Scout Leader Roster</h3>
+          <p class="text-muted">Enter your Leader PIN to view Scout eligibility, authorized routes, checkpoint arrivals, overdue alerts, and safe-return confirmations.</p>
+          <button class="btn btn-primary" onclick="AuthService.requirePin('leader', 'Open Captain & Leader Troop Roster', () => DashboardVM.render())">
             🔓 Unlock with Leader PIN
           </button>
         </div>
@@ -299,35 +343,60 @@ const DashboardVM = {
     const scouts = (state.users || []).filter(u => u.role === 'scout');
     const pendingReports = (state.incidentReports || []).filter(r => !r.approved).length;
     const gearOut = (state.patrolGear || []).filter(g => g.assignedScout && !g.assignedScout.includes('Quartermaster Store')).length;
+    const rosterEntries = scouts.map(s => {
+      const snap = window.AuthService ? window.AuthService.getScoutVaultSnapshot(s.id) : null;
+      const targetState = snap || state;
+      const lc = window.TrailService ? window.TrailService.getScoutLifecycleStage(targetState, s) : { key: 'ready', icon: '⛺', label: 'Ready for Camp', pillClass: 'status-ok', eligible: false };
+      return { s, snap: targetState, lc, c: targetState.campConsent || {} };
+    });
+    const overdueCount = rosterEntries.filter(r => r.lc.key === 'overdue').length;
 
     return `
       <div class="glass-card" style="border-left:4px solid var(--accent-gold);">
         <div class="card-header-flex">
-          <h3>🧭 Troop Safety Overview</h3>
+          <div>
+            <h3>🧭 Captain & Troop Safety Roster</h3>
+            <small class="text-muted">Eligibility, authorized routes, checkpoint arrivals & return close-out</small>
+          </div>
           <span class="badge-tag">Join Code: ${esc(user.troopCode || 'TROOP101-BOHOL')}</span>
         </div>
-        <p class="text-muted" style="font-size:0.78rem; margin:0.35rem 0;">
-          Share Join Code <strong>${esc(user.troopCode || 'TROOP101-BOHOL')}</strong> with Scouts when registering. Private prescription names stay hidden.
-        </p>
+
+        ${overdueCount > 0 ? `
+          <div class="alert-box alert-emergency" role="alert" style="margin-top:0.5rem;">
+            <span>🚨</span>
+            <div><strong>${overdueCount} SCOUT OVERDUE OR LOST!</strong> Inspect GPS & call 911 / MDRRMO immediately.</div>
+          </div>
+        ` : ''}
 
         <div class="roster-cards-mobile" style="margin-top:0.55rem;">
-          ${scouts.length === 0 ? '<p class="text-muted">No Scouts registered in this Troop on this device yet.</p>' : scouts.map(s => {
-            const snap = window.AuthService ? window.AuthService.getScoutVaultSnapshot(s.id) : null;
-            const c = (snap && snap.campConsent) || state.campConsent || {};
-            const isExp = c.expiresAt ? (phToday > c.expiresAt) : false;
-            const parentSigned = Boolean(c.approved && !c.revoked && !isExp);
-            return `
+          ${rosterEntries.length === 0 ? '<p class="text-muted">No Scouts registered in this Troop on this device yet.</p>' : rosterEntries.map(({ s, lc, c }) => `
             <div class="history-card-row" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div>
-                <strong>${esc(s.name)}</strong> (${esc(s.patrol || 'Patrol')}) ${parentSigned ? '<span class="status-pill status-ok">Parent ✅</span>' : '<span class="status-pill status-low">No Consent</span>'}<br>
-                <small>Allergies: <span class="text-warning">${esc(s.allergies || 'None')}</span> • SOS: ${esc(s.guardianPhone || s.phone || 'N/A')}</small>
+              <div style="flex:1; min-width:190px;">
+                <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">
+                  <strong>${esc(s.name)}</strong>
+                  <span class="status-pill ${esc(lc.pillClass)}">${lc.icon} ${esc(lc.label)}</span>
+                  <span class="status-pill ${lc.eligible ? 'status-ok' : 'status-low'}">${lc.eligible ? '✅ Eligible' : '⏳ Pending'}</span>
+                </div>
+                ${(lc.key === 'expedition' || lc.key === 'checkpoint' || lc.key === 'overdue') ? `
+                  <small class="text-muted">Route: <strong>${esc(lc.plannedRoute)}</strong> • ${lc.latestCheckpoint ? `Arrival: ${esc(lc.latestCheckpoint.status)} (${esc(lc.latestCheckpoint.time)})` : `Due ${esc(lc.expectedReturnStr)}`}</small>
+                ` : lc.key === 'returned' ? `
+                  <small class="text-muted">Completed: ${esc(lc.lastCompleted.trailName)} (${lc.lastCompleted.distanceKm} km) • ${lc.rosterConfirmed ? `Roster Closed by ${esc(lc.rosterConfirmedBy)}` : 'Needs Captain Return Confirm'}</small>
+                ` : `
+                  <small>Allergies: <span class="text-warning">${esc(s.allergies || 'None')}</span> • SOS: ${esc(s.guardianPhone || s.phone || 'N/A')}</small>
+                `}
               </div>
-              <button class="btn btn-sm ${c.leaderCheckedIn ? 'btn-success' : 'btn-outline'}" onclick="DashboardVM.handleLeaderCheckIn('${esc(s.id)}')">
-                ${c.leaderCheckedIn ? '✅ Checked In' : '📋 Check In Scout'}
-              </button>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button class="btn btn-sm ${c.leaderCheckedIn ? 'btn-success' : 'btn-outline'}" onclick="DashboardVM.handleLeaderCheckIn('${esc(s.id)}')">
+                  ${c.leaderCheckedIn ? '✅ At Camp' : '📋 Check In'}
+                </button>
+                ${lc.key === 'returned' ? `
+                  <button class="btn btn-sm ${lc.rosterConfirmed ? 'btn-success' : 'btn-primary'}" onclick="DashboardVM.handleLeaderConfirmReturn('${esc(s.id)}')">
+                    ${lc.rosterConfirmed ? '🏁 Confirmed' : '🏁 Confirm Return'}
+                  </button>
+                ` : ''}
+              </div>
             </div>
-          `;
-          }).join('')}
+          `).join('')}
         </div>
 
         <div style="margin-top:0.7rem; display:flex; gap:6px; flex-wrap:wrap;">
@@ -337,6 +406,20 @@ const DashboardVM = {
         </div>
       </div>
     `;
+  },
+
+  handleLeaderConfirmReturn(targetScoutId = null) {
+    const confirmRet = () => {
+      const user = window.scoutState.getState().currentUser;
+      window.scoutState.markLeaderRosterReturn(user?.name || 'Scout Captain', targetScoutId || null);
+      if (window.AuthService) window.AuthService.logAuditEvent('ROSTER_RETURN_CONFIRMED', `Captain confirmed safe return${targetScoutId ? ` (${targetScoutId})` : ''}`);
+      if (window.App) window.App.showToast('🏁 Safe return confirmed on Captain Roster!', 'success');
+    };
+    if (window.AuthService && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Confirm Safe Return on Troop Roster', confirmRet);
+      return;
+    }
+    confirmRet();
   },
 
   handleSignConsent(targetScoutId = null) {

@@ -1817,6 +1817,32 @@ const VisayasDirectory = {
     return VISAYAS_DESTINATIONS.find(d => d.id === id) || null;
   },
 
+  getAnyTrailTargetById(id) {
+    const main = this.getDestinationById(id);
+    if (main) return main;
+    const cand = JAMBOREE_CANDIDATE_VENUES.find(v => v.id === id);
+    if (!cand) return null;
+    const provCoords = {
+      'Cebu': { lat: 10.3157, lng: 123.8854 },
+      'Bohol': { lat: 9.8500, lng: 124.1435 },
+      'Antique': { lat: 11.1500, lng: 122.0500 },
+      'Negros Oriental': { lat: 9.3068, lng: 123.3054 },
+      'Siquijor': { lat: 9.2142, lng: 123.5150 },
+      'Samar': { lat: 11.7753, lng: 124.8861 },
+      'Leyte': { lat: 11.1600, lng: 125.0000 },
+      'Iloilo': { lat: 10.7202, lng: 122.5621 },
+      'Capiz': { lat: 11.5853, lng: 122.7511 }
+    };
+    return {
+      ...cand,
+      coordinates: cand.coordinates || provCoords[cand.province] || { lat: 10.15, lng: 123.85 },
+      medical: {
+        nearestHospital: cand.nearestHospital || 'Provincial Hospital',
+        mdrrmoContact: ''
+      }
+    };
+  },
+
   filterDestinations(province = "all", type = "all", searchQuery = "") {
     return VISAYAS_DESTINATIONS.filter(item => {
       const matchProv = province === "all" || item.province.toLowerCase() === province.toLowerCase();

@@ -174,14 +174,18 @@ const TrailService = {
     let mdrrmoContact = '';
 
     if (config.sourceType === 'existing' && config.trailId && window.VisayasDirectory) {
-      const dest = window.VisayasDirectory.getDestinationById(config.trailId);
+      const dest = typeof window.VisayasDirectory.getAnyTrailTargetById === 'function'
+        ? window.VisayasDirectory.getAnyTrailTargetById(config.trailId)
+        : window.VisayasDirectory.getDestinationById(config.trailId);
       if (dest) {
         trailName = dest.name;
         municipality = dest.municipality;
         province = dest.province;
         barangay = barangay || 'Main Trailhead';
-        plannedDestCoords = { ...dest.coordinates };
-        nearestHospital = `${dest.medical?.nearestHospital || ''} (${dest.medical?.distanceKm || '?'} km)`;
+        if (dest.coordinates) plannedDestCoords = { ...dest.coordinates };
+        nearestHospital = dest.medical?.distanceKm
+          ? `${dest.medical.nearestHospital} (${dest.medical.distanceKm} km)`
+          : (dest.medical?.nearestHospital || dest.nearestHospital || '');
         mdrrmoContact = dest.medical?.mdrrmoContact || '';
       }
     }
@@ -470,6 +474,96 @@ const TrailService = {
     return `SCOUTCARE PH SAFE RETURN: ${user.name || 'Scout'} is SAFELY BACK from "${t?.trailName || 'trail'}" at ${this.getManilaNow().timestamp} PH. Distance: ${t?.distanceKm ?? 0} km (${t?.durationHours ?? 0} hrs).`;
   },
 
+  buildCheckpointSmsText(active = null) {
+    const hike = active || window.scoutState?.getState()?.activeHike;
+    const user = window.scoutState?.getState()?.currentUser || {};
+    const lastLog = hike?.statusLogs?.slice(-1)[0];
+    const lastPt = hike?.breadcrumbs?.slice(-1)[0] || hike?.baseCoordinates || { lat: 0, lng: 0 };
+    return `SCOUTCARE PH CHECKPOINT: ${user.name || 'Scout'} checked in at "${lastLog?.status || 'Checkpoint'}" on ${hike?.trailName || 'trail'} (${lastLog?.time || this.getManilaNow().time} PH). GPS: ${lastPt.lat}, ${lastPt.lng}. Expected back: ${hike?.expectedReturnStr || 'N/A'}.`;
+  },
+
+  getScoutLifecycleStage(vaultState = null, accountMeta = null) {
+    const st = vaultState || window.scoutState?.getState() || {};
+    const consent = st.campConsent || {};
+    const phToday = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().split('T')[0];
+    const isExpired = consent.expiresAt ? (phToday > consent.expiresAt) : false;
+    const consentOk = Boolean(consent.approved && !consent.revoked && !isExpired);
+    const active = st.activeHike || null;
+    const lost = st.lostScoutMode || null;
+    const completed = Array.isArray(st.completedTrails) ? st.completedTrails : [];
+    const lastCompleted = completed[0] || null;
+    const todos = st.todos || [];
+    const todoPct = todos.length ? Math.round((todos.filter(t => t.completed).length / todos.length) * 100) : 100;
+    const eligible = Boolean(consentOk && todoPct >= 25 && !(lost && lost.active));
+
+    if (active) {
+      const timer = this.getReturnTimerStatus(active);
+      const isOverdue = Boolean((timer && timer.isOverdue) || (lost && lost.active));
+      const logs = active.statusLogs || [];
+      const latestLog = logs[logs.length - 1] || null;
+      const lastPt = active.breadcrumbs?.slice(-1)[0] || active.baseCoordinates || null;
+      if (isOverdue) {
+        return {
+          key: 'overdue',
+          label: 'Overdue',
+          pillClass: 'status-expired',
+          icon: '🚨',
+          eligible,
+          consentOk,
+          trailName: active.trailName,
+          plannedRoute: active.plannedDestination?.name || active.trailName,
+          expectedReturnStr: active.expectedReturnStr || 'N/A',
+          overdueLabel: timer ? timer.label : 'Alert',
+          latestCheckpoint: latestLog,
+          lastPt,
+          batteryPct: active.lastBatteryPct
+        };
+      }
+      const atCheckpoint = logs.length > 1;
+      return {
+        key: atCheckpoint ? 'checkpoint' : 'expedition',
+        label: atCheckpoint ? 'At Checkpoint' : 'On Expedition',
+        pillClass: atCheckpoint ? 'status-upcoming' : 'status-ok',
+        icon: atCheckpoint ? '📍' : '🥾',
+        eligible,
+        consentOk,
+        trailName: active.trailName,
+        plannedRoute: active.plannedDestination?.name || active.trailName,
+        expectedReturnStr: active.expectedReturnStr || 'N/A',
+        timeLeftLabel: timer ? timer.label : '',
+        latestCheckpoint: latestLog,
+        lastPt,
+        batteryPct: active.lastBatteryPct
+      };
+    }
+
+    if (lastCompleted) {
+      return {
+        key: 'returned',
+        label: 'Safely Returned',
+        pillClass: 'status-ok',
+        icon: '🏁',
+        eligible,
+        consentOk,
+        lastCompleted,
+        rosterConfirmed: Boolean(lastCompleted.rosterConfirmedReturn || consent.rosterConfirmedReturn),
+        rosterConfirmedBy: lastCompleted.rosterConfirmedBy || consent.rosterConfirmedBy || '',
+        rosterConfirmedAt: lastCompleted.rosterConfirmedAt || consent.rosterConfirmedAt || ''
+      };
+    }
+
+    return {
+      key: 'ready',
+      label: 'Ready for Camp',
+      pillClass: eligible ? 'status-ok' : 'status-low',
+      icon: eligible ? '⛺' : '⏳',
+      eligible,
+      consentOk,
+      todoPct,
+      leaderCheckedIn: Boolean(consent.leaderCheckedIn)
+    };
+  },
+
   discardActiveHike() {
     this.stopGpsTracking();
     window.scoutState.updateTrailData(null, undefined);
@@ -559,7 +653,7 @@ const TrailService = {
       `  <wpt lat="${w.lat}" lon="${w.lng}"><name>${escXml(w.type)}</name><desc>${escXml(w.notes || '')}</desc></wpt>`
     ).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="ScoutCare PH v1.5.0" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="ScoutCare PH v1.6.0" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${escXml(trail.trailName || 'ScoutCare Trail')}</name></metadata>
 ${wpts}
   <trk>

@@ -198,76 +198,56 @@ const MedicineVM = {
     const adherenceStats = window.scoutState.getMedicineAdherenceStats();
 
     container.innerHTML = `
-      <div class="screen-header">
+      <div class="screen-header" style="margin-bottom:0.55rem;">
         <div class="screen-title-group">
-          <span class="badge-tag">🇵🇭 Supervised Prescription Schedule</span>
+          <span class="badge-tag">🇵🇭 Supervised Schedule</span>
           <h1 class="screen-title">${window.I18n ? window.I18n.t('medicine_reminders') : 'Medicine Reminders'}</h1>
-          <p class="screen-subtitle">Physician-prescribed reminders with overdose prevention guardrails.</p>
         </div>
-        <button class="btn btn-primary" onclick="MedicineVM.openAddMedicineModal()">
-          ➕ Add Medicine
+        <button class="btn btn-sm btn-primary" onclick="MedicineVM.openAddMedicineModal()">
+          ➕ Add Med
         </button>
       </div>
 
-      <!-- OVERDOSE CAUTION #1: Top Bilingual Safety Banner -->
-      <div class="medical-safety-banner">
+      <!-- Compact Adherence + Alarm Hero Strip -->
+      <div class="glass-card med-compact-hero">
+        <div class="med-hero-top">
+          <div class="stat-circle stat-circle-sm">
+            <span class="stat-number">${adherenceStats.adherenceRate}%</span>
+            <span class="stat-label">7d</span>
+          </div>
+          <div style="flex:1; min-width:140px;">
+            <strong style="font-size:0.9rem;">7-Day Adherence & Live Alarms</strong>
+            <div class="adherence-chips" style="margin-top:4px;">
+              <span class="badge-chip chip-taken">✅ ${adherenceStats.taken}</span>
+              <span class="badge-chip chip-skipped">⏸️ ${adherenceStats.skipped}</span>
+              <span class="badge-chip chip-missed">❌ ${adherenceStats.missed}</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${(this.getNativeNotifications() || (typeof Notification !== 'undefined' && Notification.permission !== 'granted')) ? `
+              <button class="btn btn-sm btn-primary" onclick="MedicineVM.requestNotificationPermission()">🔔 ${this.getNativeNotifications() ? 'Sync' : 'Alerts'}</button>
+            ` : ''}
+            <button class="btn btn-sm btn-outline" onclick="MedicineVM.triggerTestAlarm()">⏰ Test</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- OVERDOSE CAUTION #1: Compact Bilingual Safety Banner -->
+      <div class="medical-safety-banner compact-safety-ribbon">
         <div class="safety-icon">⚠️</div>
         <div class="safety-content">
-          <strong>${window.I18n ? window.I18n.t('overdose_banner_title') : 'DOSAGE & OVERDOSE SAFETY WARNING'}:</strong>
-          <p>${window.I18n ? window.I18n.t('overdose_banner_body') : 'Never take a double dose if you miss one. Too much medicine can be harmful or dangerous.'}</p>
-          <div style="margin-top:6px;">
-            <button class="btn btn-sm btn-outline-danger" onclick="App.navigateTo('emergency')">
-              🚨 Suspected Overdose? View SOS Signs (DOH 1555 / Red Cross 143)
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.78rem;">${window.I18n ? window.I18n.t('overdose_banner_title') : 'DOSAGE & OVERDOSE SAFETY WARNING'}</strong>
+            <button class="btn btn-sm btn-outline-danger" style="min-height:30px; padding:2px 8px; font-size:0.72rem;" onclick="App.navigateTo('emergency')">
+              🚨 Suspected Overdose? (DOH 1555 / 143)
             </button>
           </div>
-        </div>
-      </div>
-
-      <!-- Alarm, Notification & Vibration Readiness Card -->
-      <div class="glass-card med-alarm-bar">
-        <div class="alarm-bar-row">
-          <div>
-            <strong>🔔 Live Dose Alarms & Vibration</strong>
-            <small class="text-muted" style="display:block;">
-              ${this.getNativeNotifications()
-                ? '✅ Native Android Alarm & Vibration Channel Ready (LocalNotifications).'
-                : typeof Notification === 'undefined'
-                  ? 'Browser notifications unsupported; in-app popup & chime active.'
-                  : Notification.permission === 'granted'
-                    ? '✅ Push Alerts + Sound + Android Vibration Active (while browser/PWA open).'
-                    : 'Tap Enable Alerts to get notification popups + vibration when doses arrive.'}
-            </small>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${(this.getNativeNotifications() || (typeof Notification !== 'undefined' && Notification.permission !== 'granted')) ? `
-              <button class="btn btn-sm btn-primary" onclick="MedicineVM.requestNotificationPermission()">🔔 ${this.getNativeNotifications() ? 'Sync Alarms' : 'Enable Alerts'}</button>
-            ` : ''}
-            <button class="btn btn-sm btn-outline" onclick="MedicineVM.triggerTestAlarm()">⏰ Test Alarm</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Adherence Stats -->
-      <div class="glass-card adherence-stats-card">
-        <div class="adherence-main-stat">
-          <div class="stat-circle">
-            <span class="stat-number">${adherenceStats.adherenceRate}%</span>
-            <span class="stat-label">Adherence</span>
-          </div>
-        </div>
-        <div class="adherence-details">
-          <h4>7-Day Medication Adherence</h4>
-          <p class="text-muted">Stay healthy on Philippine trails. Never share prescription medicines.</p>
-          <div class="adherence-chips">
-            <span class="badge-chip chip-taken">✅ ${adherenceStats.taken} Taken</span>
-            <span class="badge-chip chip-skipped">⏸️ ${adherenceStats.skipped} Skipped</span>
-            <span class="badge-chip chip-missed">❌ ${adherenceStats.missed} Missed</span>
-          </div>
+          <p style="font-size:0.74rem; margin-top:2px;">${window.I18n ? window.I18n.t('overdose_banner_body') : 'Never take a double dose if you miss one. Too much medicine can be harmful or dangerous.'}</p>
         </div>
       </div>
 
       <!-- Tab Bar -->
-      <div class="pill-group">
+      <div class="pill-group" style="margin-bottom:0.55rem;">
         <button class="pill-btn ${this.activeTab === 'today' ? 'active' : ''}" onclick="MedicineVM.setActiveTab('today')">
           📅 Today (${todayEvents.length})
         </button>
@@ -324,26 +304,21 @@ const MedicineVM = {
           }
 
           return `
-            <div class="glass-card dose-item-card ${cardClass}">
+            <div class="glass-card dose-item-card compact-dose-card ${cardClass}">
               <div class="dose-card-header">
-                <div class="dose-time-pill">🕒 ${esc(ev.timeOnly)}</div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="dose-time-pill">🕒 ${esc(ev.timeOnly)}</span>
+                  <strong class="dose-med-name">${esc(ev.medicineName)}</strong>
+                  <span class="dose-dosage-tag">${esc(ev.dosage)}</span>
+                </div>
                 <div>${statusBadge}</div>
               </div>
 
-              <div class="dose-med-title-row">
-                <h3 class="dose-med-name">${esc(ev.medicineName)}</h3>
-                <span class="dose-dosage-tag">${esc(ev.dosage)}</span>
-              </div>
-
               <div class="dose-instructions-box">
-                <p><strong>Instructions:</strong> ${esc(ev.instructions)}</p>
-                <div class="dose-meta-inline">
-                  <span class="meta-tag">${ev.withFood ? '🍽️ With food' : '💧 With water'}</span>
-                  <span class="meta-tag">👨‍⚕️ ${esc(ev.prescriber || 'Physician')}</span>
-                </div>
+                <p style="font-size:0.8rem;">${esc(ev.instructions)} <span class="text-muted">• ${ev.withFood ? '🍽️ With food' : '💧 Water'} • ${esc(ev.prescriber || 'Doctor')}</span></p>
                 <!-- OVERDOSE CAUTION #4: Per-medicine max daily dose & interval -->
                 ${ev.maxDailyDose ? `
-                  <div class="overdose-med-limit">
+                  <div class="overdose-med-limit" style="font-size:0.75rem; padding:0.3rem 0.5rem; margin-top:0.3rem;">
                     <strong>🛑 Max Limit:</strong> ${esc(ev.maxDailyDose)} ${ev.minHoursBetweenDoses ? `• Min gap: ${esc(ev.minHoursBetweenDoses)}` : ''}
                   </div>
                 ` : ''}
@@ -352,19 +327,19 @@ const MedicineVM = {
               <div class="dose-card-footer">
                 ${ev.status === 'taken' ? `
                   <div class="dose-confirmed-badge">
-                    Confirmed by ${ev.log?.confirmedBy === 'guardian' ? 'Parent/Guardian' : 'Scout'}.
+                    ✅ Confirmed by ${ev.log?.confirmedBy === 'guardian' ? 'Parent/Guardian' : 'Scout'}.
                   </div>
                 ` : `
                   <div class="dose-action-buttons">
-                    <button class="btn btn-success" onclick="MedicineVM.markDoseById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
-                      ✅ ${window.I18n ? window.I18n.t('mark_taken') : 'Mark as Taken'}
+                    <button class="btn btn-sm btn-success" onclick="MedicineVM.markDoseById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
+                      ✅ ${window.I18n ? window.I18n.t('mark_taken') : 'Take'}
                     </button>
-                    <button class="btn btn-outline-warning" onclick="MedicineVM.openSkipModalById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
-                      ⏸️ ${window.I18n ? window.I18n.t('mark_skipped') : 'Skip Dose'}
+                    <button class="btn btn-sm btn-outline-warning" onclick="MedicineVM.openSkipModalById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
+                      ⏸️ ${window.I18n ? window.I18n.t('mark_skipped') : 'Skip'}
                     </button>
                     ${ev.status === 'missed' ? `
-                      <button class="btn btn-outline-danger" onclick="MedicineVM.openMissedModalById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
-                        ❌ Log Missed
+                      <button class="btn btn-sm btn-outline-danger" onclick="MedicineVM.openMissedModalById('${esc(ev.medicineId)}', '${esc(ev.scheduledTime)}')">
+                        ❌ Missed
                       </button>
                     ` : ''}
                   </div>

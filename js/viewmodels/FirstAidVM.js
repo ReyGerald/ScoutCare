@@ -1,6 +1,7 @@
 // ScoutCare PH — First-Aid Learning Center & Quiz ViewModel
 const FirstAidVM = {
   activeTab: 'lessons', // 'lessons', 'quiz', 'badges'
+  lessonSection: 'steps', // 'steps' | '911' | 'dos'
   selectedLessonId: 'lesson-1',
   quizTopicId: 'first_aid',
   activeQuizQuestions: [],
@@ -261,6 +262,12 @@ const FirstAidVM = {
 
   selectLesson(id) {
     this.selectedLessonId = id;
+    this.lessonSection = 'steps';
+    this.render();
+  },
+
+  setLessonSection(sec) {
+    this.lessonSection = sec;
     this.render();
   },
 
@@ -367,64 +374,80 @@ const FirstAidVM = {
   renderLessonsView(completed, scores) {
     const lesson = this.lessons.find(l => l.id === this.selectedLessonId) || this.lessons[0];
     const score = scores[lesson.id];
+    const sec = this.lessonSection || 'steps';
 
     return `
       <div class="lessons-layout">
-        <div class="glass-card" style="padding:0.75rem;">
-          <label class="form-label">Select Emergency Lesson:</label>
-          <select class="input-field" onchange="FirstAidVM.selectLesson(this.value)">
-            ${this.lessons.map(l => `
-              <option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>
-                ${completed.includes(l.id) ? '✅' : '📖'} ${l.badge} ${l.title} (${l.readTime})
-              </option>
-            `).join('')}
-          </select>
+        <div class="lesson-quick-strip" role="tablist" aria-label="Select First Aid Lesson">
+          ${this.lessons.map(l => {
+            const isSel = l.id === lesson.id;
+            const shortTitle = l.title.split('&')[0].split(',')[0].split('(')[0].trim();
+            return `
+              <button type="button" class="lesson-chip ${isSel ? 'active' : ''}" onclick="FirstAidVM.selectLesson('${l.id}')">
+                <span>${l.badge}</span>
+                <span>${shortTitle}</span>
+                ${completed.includes(l.id) ? '<small>✅</small>' : ''}
+              </button>
+            `;
+          }).join('')}
         </div>
 
-        <div class="glass-card lesson-detail-content">
+        <div class="glass-card lesson-detail-content compact-lesson-card">
           <div class="lesson-header-banner">
             <div class="lesson-badge-large">${lesson.badge}</div>
             <div class="lesson-title-meta">
-              <span class="category-pill">${lesson.category}</span>
-              <h2>${lesson.title}</h2>
-              <p class="text-muted">${lesson.summary}</p>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">
+                <span class="category-pill">${lesson.category}</span>
+                <span class="badge-tag">${lesson.readTime}</span>
+              </div>
+              <h2 style="font-size:1.12rem; margin:2px 0;">${lesson.title}</h2>
+              <p class="text-muted" style="font-size:0.8rem;">${lesson.summary}</p>
             </div>
           </div>
 
-          <div class="alert-box alert-emergency">
-            <span>🚨</span>
-            <div>
-              <strong>WHEN TO CALL 911 / RED CROSS 143 IMMEDIATELY:</strong>
-              <p>${lesson.call911}</p>
-            </div>
+          <div class="pill-group" style="margin:0.55rem 0;">
+            <button type="button" class="pill-btn ${sec === 'steps' ? 'active' : ''}" onclick="FirstAidVM.setLessonSection('steps')">📋 Steps (${lesson.steps.length})</button>
+            <button type="button" class="pill-btn ${sec === '911' ? 'active' : ''}" onclick="FirstAidVM.setLessonSection('911')">🚨 Call 911</button>
+            <button type="button" class="pill-btn ${sec === 'dos' ? 'active' : ''}" onclick="FirstAidVM.setLessonSection('dos')">✅ Do / ❌ Don't</button>
           </div>
 
-          <h3 style="margin:0.8rem 0 0.5rem;">Step-by-Step Protocol</h3>
-          ${lesson.steps.map(s => `
-            <div class="step-card">
-              <div class="step-number-circle">${s.num}</div>
-              <div class="step-content">
-                <h4>${s.title}</h4>
-                <p>${s.desc}</p>
-                <div class="step-tip-callout">💡 <strong>Scout Tip:</strong> ${s.tip}</div>
+          ${sec === 'steps' ? `
+            <div class="compact-steps-list">
+              ${lesson.steps.map(s => `
+                <div class="step-card compact-step">
+                  <div class="step-number-circle">${s.num}</div>
+                  <div class="step-content">
+                    <h4 style="font-size:0.9rem;">${s.title}</h4>
+                    <p style="font-size:0.81rem;">${s.desc}</p>
+                    <div class="step-tip-callout">💡 <strong>Tip:</strong> ${s.tip}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : sec === '911' ? `
+            <div class="alert-box alert-emergency" style="margin-bottom:0.5rem;">
+              <span>🚨</span>
+              <div>
+                <strong>WHEN TO CALL 911 / RED CROSS 143 IMMEDIATELY:</strong>
+                <p style="margin-top:3px;">${lesson.call911}</p>
               </div>
             </div>
-          `).join('')}
-
-          <div class="dos-and-donts-grid">
-            <div class="dos-box">
-              <h4>✅ DO:</h4>
-              <ul>${lesson.dos.map(d => `<li>${d}</li>`).join('')}</ul>
+          ` : `
+            <div class="dos-and-donts-grid" style="margin-top:0.25rem;">
+              <div class="dos-box">
+                <h4>✅ DO:</h4>
+                <ul>${lesson.dos.map(d => `<li>${d}</li>`).join('')}</ul>
+              </div>
+              <div class="donts-box">
+                <h4>❌ DO NOT:</h4>
+                <ul>${lesson.donts.map(d => `<li>${d}</li>`).join('')}</ul>
+              </div>
             </div>
-            <div class="donts-box">
-              <h4>❌ DO NOT:</h4>
-              <ul>${lesson.donts.map(d => `<li>${d}</li>`).join('')}</ul>
-            </div>
-          </div>
+          `}
 
-          <div style="margin-top:1rem;">
-            <button class="btn btn-primary" style="width:100%;" onclick="FirstAidVM.startQuiz('${lesson.id}')">
-              ${score !== undefined ? `Retake Quiz (Last: ${score}%)` : 'Take Lesson Quiz ✍️'}
+          <div style="margin-top:0.65rem; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button class="btn btn-primary" style="flex:1;" onclick="FirstAidVM.startQuiz('${lesson.id}')">
+              ${score !== undefined ? `Retake Lesson Quiz (${score}%)` : 'Take Lesson Quiz ✍️'}
             </button>
           </div>
         </div>

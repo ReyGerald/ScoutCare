@@ -1611,6 +1611,46 @@ class StateManager {
     }));
   }
 
+  markLeaderRosterReturn(leaderName, targetScoutId = null) {
+    const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
+    const confirmer = leaderName || this.state.currentUser?.name || 'Scout Captain';
+    const curId = this.state?.currentUser?.id;
+    const isExternalTarget = targetScoutId && targetScoutId !== curId && window.StorageService && window.AuthService;
+    if (isExternalTarget) {
+      const targetAcct = window.AuthService.getAccounts().find(a => a.id === targetScoutId);
+      let vault = window.StorageService.loadVault(targetScoutId) || (targetAcct ? this.buildFreshUserVault(targetAcct) : null);
+      if (vault) {
+        vault.campConsent = {
+          ...(vault.campConsent || {}),
+          rosterConfirmedReturn: true,
+          rosterConfirmedBy: confirmer,
+          rosterConfirmedAt: phNow
+        };
+        if (Array.isArray(vault.completedTrails) && vault.completedTrails[0]) {
+          vault.completedTrails[0].rosterConfirmedReturn = true;
+          vault.completedTrails[0].rosterConfirmedBy = confirmer;
+          vault.completedTrails[0].rosterConfirmedAt = phNow;
+        }
+        window.StorageService.saveVault(targetScoutId, vault);
+        this.saveState();
+        return vault.campConsent;
+      }
+    }
+    this.state.campConsent = {
+      ...(this.state.campConsent || {}),
+      rosterConfirmedReturn: true,
+      rosterConfirmedBy: confirmer,
+      rosterConfirmedAt: phNow
+    };
+    if (Array.isArray(this.state.completedTrails) && this.state.completedTrails[0]) {
+      this.state.completedTrails[0].rosterConfirmedReturn = true;
+      this.state.completedTrails[0].rosterConfirmedBy = confirmer;
+      this.state.completedTrails[0].rosterConfirmedAt = phNow;
+    }
+    this.saveState();
+    return this.state.campConsent;
+  }
+
   activateLostScoutMode(payload) {
     const phNow = new Date(Date.now() + (8 * 60 * 60 * 1000)).toISOString().replace('T', ' ').substring(0, 16);
     this.state.lostScoutMode = {

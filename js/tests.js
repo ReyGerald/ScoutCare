@@ -198,7 +198,10 @@ const TestSuite = {
       const stats = window.TrailService.getSummaryStats();
       const gpx = window.TrailService.buildGpxXml({ trailName: 'GPX Check', breadcrumbs: [{ lat: 9.7, lng: 124.1 }, { lat: 9.71, lng: 124.11 }], waypoints: [] });
       const parsedGpx = window.TrailService.importGpxText(gpx);
-      this.assert('Trail Logbook & GPX: Status flow, Haversine calc & GPX round-trip valid', dist > 20 && dist < 45 && hasFlow && stats.totalHikes >= 0 && parsedGpx.points.length === 2, `GPX pts=${parsedGpx.points.length}`);
+      const candTarget = window.VisayasDirectory?.getAnyTrailTargetById?.('cand-bohol-06');
+      const lcReady = window.TrailService.getScoutLifecycleStage({ todos: [{ completed: true }], completedTrails: [] });
+      const lcReturned = window.TrailService.getScoutLifecycleStage({ completedTrails: [{ trailName: 'Mt. Test', distanceKm: 2, durationHours: 1, rosterConfirmedReturn: true }] });
+      this.assert('Trail Logbook, GPX & 5-Stage Lifecycle: Haversine, GPX, Candidate Lookup & Lifecycle valid', dist > 20 && dist < 45 && hasFlow && stats.totalHikes >= 0 && parsedGpx.points.length === 2 && candTarget && candTarget.coordinates && lcReady.key === 'ready' && lcReturned.key === 'returned' && lcReturned.rosterConfirmed === true, `Cand=${candTarget?.name || 'missing'}`);
     }
 
     if (window.AuthService && window.scoutState) {

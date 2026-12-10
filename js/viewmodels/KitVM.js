@@ -6,6 +6,13 @@ const KitVM = {
   filterStatus: 'all',
   sortBy: 'default', // 'default' | 'expiry_asc'
   searchQuery: '',
+  expandedIds: new Set(),
+
+  toggleDetails(id) {
+    if (this.expandedIds.has(id)) this.expandedIds.delete(id);
+    else this.expandedIds.add(id);
+    this.renderActiveGridOnly();
+  },
 
   init() {
     this.render();
@@ -169,21 +176,20 @@ const KitVM = {
     }
 
     container.innerHTML = `
-      <div class="screen-header">
+      <div class="screen-header" style="margin-bottom:0.55rem;">
         <div class="screen-title-group">
           <span class="badge-tag">🇵🇭 BSP First Aid Standard</span>
           <h1 class="screen-title">${window.I18n ? window.I18n.t('first_aid_kit') : 'First Aid Kit'}</h1>
-          <p class="screen-subtitle">Philippine tropical camping supplies, medical officer review & shopping list.</p>
         </div>
-        <button class="btn btn-primary" onclick="KitVM.openAddModal()">
+        <button class="btn btn-sm btn-primary" onclick="KitVM.openAddModal()">
           ➕ ${window.I18n ? window.I18n.t('add_item') : 'Add Item'}
         </button>
       </div>
 
-      <!-- Readiness Banner -->
-      <div class="glass-card kit-readiness-banner">
+      <!-- Compact Readiness Strip -->
+      <div class="glass-card kit-readiness-banner compact-kit-banner">
         <div class="readiness-meter">
-          <div class="readiness-circle" style="background: conic-gradient(${gaugeColor} ${stats.readinessScore * 3.6}deg, rgba(255,255,255,0.15) 0deg);">
+          <div class="readiness-circle readiness-circle-sm" style="background: conic-gradient(${gaugeColor} ${stats.readinessScore * 3.6}deg, rgba(255,255,255,0.15) 0deg);">
             <div class="readiness-inner">
               <span class="readiness-val">${stats.readinessScore}%</span>
               <span class="readiness-tag">Ready</span>
@@ -191,21 +197,21 @@ const KitVM = {
           </div>
         </div>
         <div class="readiness-info">
-          <div class="readiness-status-badge" style="background: ${gaugeColor}25; color: ${gaugeColor}; border: 1px solid ${gaugeColor}60;">
-            ${gaugeLabel}
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span class="readiness-status-badge" style="background: ${gaugeColor}25; color: ${gaugeColor}; border: 1px solid ${gaugeColor}60;">${gaugeLabel}</span>
+            <strong style="font-size:0.88rem;">${stats.total} Supplies</strong>
           </div>
-          <h3>${stats.total} Philippine Camping Supplies</h3>
           <div class="readiness-alert-chips">
-            <button class="chip-alert ${stats.expired > 0 ? 'chip-expired' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Expired' ? 'all' : 'Expired'}')">
-              <strong>${stats.expired}</strong> Expired
+            <button class="chip-alert ${this.filterStatus === 'Expired' ? 'active-chip' : ''} ${stats.expired > 0 ? 'chip-expired' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Expired' ? 'all' : 'Expired'}')">
+              <strong>${stats.expired}</strong> Exp
             </button>
-            <button class="chip-alert ${stats.expiringSoon > 0 ? 'chip-expiring' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Expiring Soon' ? 'all' : 'Expiring Soon'}')">
-              <strong>${stats.expiringSoon}</strong> Expiring Soon
+            <button class="chip-alert ${this.filterStatus === 'Expiring Soon' ? 'active-chip' : ''} ${stats.expiringSoon > 0 ? 'chip-expiring' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Expiring Soon' ? 'all' : 'Expiring Soon'}')">
+              <strong>${stats.expiringSoon}</strong> Soon
             </button>
-            <button class="chip-alert ${stats.needToBuy > 0 ? 'chip-low' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Need to Buy' ? 'all' : 'Need to Buy'}')">
-              <strong>${stats.needToBuy}</strong> Need to Buy
+            <button class="chip-alert ${this.filterStatus === 'Need to Buy' ? 'active-chip' : ''} ${stats.needToBuy > 0 ? 'chip-low' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Need to Buy' ? 'all' : 'Need to Buy'}')">
+              <strong>${stats.needToBuy}</strong> Buy
             </button>
-            <button class="chip-alert ${stats.missing > 0 ? 'chip-missing' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Missing' ? 'all' : 'Missing'}')">
+            <button class="chip-alert ${this.filterStatus === 'Missing' ? 'active-chip' : ''} ${stats.missing > 0 ? 'chip-missing' : ''}" onclick="KitVM.setFilterStatus('${this.filterStatus === 'Missing' ? 'all' : 'Missing'}')">
               <strong>${stats.missing}</strong> Missing
             </button>
           </div>
@@ -213,15 +219,15 @@ const KitVM = {
       </div>
 
       <!-- Tab Switcher: Medical Kit vs Patrol Gear vs Shopping List -->
-      <div class="pill-group">
+      <div class="pill-group" style="margin-bottom:0.5rem;">
         <button class="pill-btn ${this.activeTab === 'inventory' ? 'active' : ''}" onclick="KitVM.setTab('inventory')">
-          🎒 Medical Kit (${stats.total})
+          🎒 Medical (${stats.total})
         </button>
         <button class="pill-btn ${this.activeTab === 'gear' ? 'active' : ''}" onclick="KitVM.setTab('gear')">
           🏕️ Patrol Gear (${(window.scoutState.getState().patrolGear || []).length})
         </button>
         <button class="pill-btn ${this.activeTab === 'shopping' ? 'active' : ''}" onclick="KitVM.setTab('shopping')">
-          🛒 ${window.I18n ? window.I18n.t('shopping_list') : 'Shopping List'} (${stats.shoppingCount})
+          🛒 ${window.I18n ? window.I18n.t('shopping_list') : 'Buy List'} (${stats.shoppingCount})
         </button>
       </div>
 
@@ -290,38 +296,34 @@ const KitVM = {
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const cur = Number(g.quantity) || 0;
     const min = Number(g.minStock) || 1;
-    const remaining = cur - min;
     const isLow = cur < min;
     const checkedOut = g.assignedScout && !g.assignedScout.includes('Quartermaster Store');
+    const isOpen = this.expandedIds.has(g.id);
 
     return `
-      <div class="glass-card kit-item-card ${isLow ? 'card-low' : ''}">
+      <div class="glass-card kit-item-card kit-card-compact ${isLow ? 'card-low' : ''}">
         <div class="kit-item-header">
-          <span class="kit-item-cat">${esc(g.category)}</span>
+          <div style="flex:1; min-width:0;">
+            <span class="kit-item-cat">${esc(g.category)}</span>
+            <h4 class="kit-item-name" style="margin:0;">${esc(g.name)}</h4>
+          </div>
           <span class="status-pill ${isLow ? 'status-missing' : 'status-ok'}">
-            ${isLow ? '⚠️ Low Stock' : '✅ Stocked'}
+            ${isLow ? '⚠️ Low' : '✅ Ready'}
           </span>
         </div>
-        <h4 class="kit-item-name">${esc(g.name)}</h4>
 
-        <div class="kit-item-meta-row">
-          <div><strong>Current Qty:</strong> ${cur} ${esc(g.unit)}</div>
-          <div><strong>Min Stock:</strong> ${min} ${esc(g.unit)}</div>
-          <div class="${remaining < 0 ? 'text-danger font-bold' : 'text-success'}">
-            <strong>Remaining Margin:</strong> ${remaining >= 0 ? `+${remaining}` : remaining} ${esc(g.unit)}
+        <div class="kit-item-meta-row" style="font-size:0.78rem; margin-bottom:0.35rem;">
+          <span><strong>Qty:</strong> ${cur}/${min} ${esc(g.unit)}</span>
+          <span><strong>By:</strong> ${esc(g.assignedScout || 'Store')}</span>
+          <span class="badge-tag" style="margin:0;">${esc(g.condition || 'Good')}</span>
+          ${g.returnDate ? `<span>📅 ${esc(g.returnDate)}</span>` : ''}
+        </div>
+
+        ${isOpen ? `
+          <div class="kit-purpose-box" style="margin-bottom:0.4rem;">
+            <div><strong>Latest Borrow Log:</strong> ${(g.borrowHistory && g.borrowHistory.length > 0) ? esc(g.borrowHistory[0]) : 'No borrow logs yet'}</div>
           </div>
-        </div>
-
-        <div class="kit-purpose-box">
-          <div><strong>👤 Assigned Scout:</strong> ${esc(g.assignedScout || 'Troop Quartermaster Store')}</div>
-          <div><strong>🔧 Condition:</strong> <span class="badge-tag">${esc(g.condition || 'Good')}</span></div>
-          ${g.returnDate ? `<div><strong>📅 Return Date:</strong> ${esc(g.returnDate)}</div>` : ''}
-          ${(g.borrowHistory && g.borrowHistory.length > 0) ? `
-            <div class="text-muted" style="margin-top:4px;">
-              <small><strong>Borrow Log:</strong> ${esc(g.borrowHistory[0])}</small>
-            </div>
-          ` : ''}
-        </div>
+        ` : ''}
 
         <div class="kit-item-actions" style="flex-wrap:wrap; gap:6px;">
           <div class="quantity-stepper">
@@ -330,13 +332,15 @@ const KitVM = {
             <button class="step-btn" aria-label="Increase ${esc(g.name)}" onclick="KitVM.stepGearQty('${esc(g.id)}', 1)">+</button>
           </div>
           <div class="btn-group-right" style="flex-wrap:wrap;">
-            <button class="btn btn-sm btn-outline" onclick="KitVM.showGearQrModal('${esc(g.id)}')">📱 QR</button>
-            <button class="btn btn-sm btn-outline" onclick="KitVM.openConditionModal('${esc(g.id)}')">🔧 Cond</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.toggleDetails('${esc(g.id)}')">${isOpen ? '▴ Less' : '▾ Log'}</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.showGearQrModal('${esc(g.id)}')">📱</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.openConditionModal('${esc(g.id)}')">🔧</button>
             ${checkedOut ? `
               <button class="btn btn-sm btn-success" onclick="KitVM.returnGear('${esc(g.id)}')">↩️ Return</button>
             ` : `
               <button class="btn btn-sm btn-outline-light" onclick="KitVM.openCheckoutModal('${esc(g.id)}')">📤 Borrow</button>
             `}
+            <button class="btn btn-sm btn-icon-danger" aria-label="Delete ${esc(g.name)}" onclick="KitVM.confirmDeleteGear('${esc(g.id)}')">🗑️</button>
           </div>
         </div>
       </div>
@@ -555,13 +559,11 @@ const KitVM = {
 
   renderInventoryTab(filteredItems) {
     return `
-      <!-- Medical Officer Advisory -->
-      <div class="alert-box alert-warning">
-        <span>⚕️</span>
-        <div>
-          <strong>Camp Medical Officer Policy:</strong> Medicine selection must be reviewed by the Camp Medical Officer or licensed healthcare professional according to Scouts' ages, allergies, and parental consent. <strong>No Aspirin for minors; no routine antibiotics.</strong>
-        </div>
-      </div>
+      <!-- Collapsible Medical Officer Advisory (Keeps items visible immediately) -->
+      <details class="compact-advisory mb-2">
+        <summary>⚕️ <strong>Medical Officer Policy:</strong> Reviewed with Camp Medical Officer • No Aspirin for minors</summary>
+        <p style="font-size:0.78rem; margin-top:4px;">Medicine selection must be reviewed by the Camp Medical Officer or licensed healthcare professional according to Scouts' ages, allergies, and parental consent. <strong>No Aspirin for minors; no routine antibiotics.</strong></p>
+      </details>
 
       <!-- Search and Sort -->
       <div class="kit-controls-bar">
@@ -578,21 +580,21 @@ const KitVM = {
           </div>
           <select class="input-field sort-select" aria-label="Sort kit items" onchange="KitVM.setSortBy(this.value)">
             <option value="default" ${this.sortBy === 'default' ? 'selected' : ''}>Sort: Default</option>
-            <option value="expiry_asc" ${this.sortBy === 'expiry_asc' ? 'selected' : ''}>Sort: Expiration (Soonest)</option>
+            <option value="expiry_asc" ${this.sortBy === 'expiry_asc' ? 'selected' : ''}>Sort: Soonest Exp</option>
           </select>
         </div>
       </div>
 
       <!-- Category Tabs -->
-      <div class="category-tabs-scroll">
+      <div class="category-tabs-scroll" style="margin-bottom:0.5rem;">
         ${['All', 'Wound Care and Bandaging', 'Medicines and Health Supplies', 'Philippine Outdoor & Tropical Supplies'].map(cat => `
           <button class="category-tab ${this.activeCategory === cat ? 'active' : ''}" onclick="KitVM.setCategory('${cat}')">
-            ${cat === 'All' ? 'All Categories' : cat}
+            ${cat === 'All' ? 'All' : cat.replace(' and Bandaging', '').replace(' and Health Supplies', '').replace('Philippine Outdoor & Tropical Supplies', 'PH Outdoor')}
           </button>
         `).join('')}
       </div>
 
-      <!-- Items List -->
+      <!-- Compact Scannable Items List -->
       <div class="kit-items-grid" id="kit-items-grid-container">
         ${filteredItems.length === 0 ? `
           <div class="glass-card empty-state-box">
@@ -606,11 +608,27 @@ const KitVM = {
     `;
   },
 
+  confirmDeleteGear(id) {
+    const run = () => {
+      const g = (window.scoutState.getState().patrolGear || []).find(item => item.id === id);
+      if (confirm(`Remove "${g ? g.name : 'gear'}" from Patrol Quartermaster stock?`)) {
+        window.scoutState.deletePatrolGear(id);
+        if (window.App) window.App.showToast('Patrol gear removed.', 'info');
+      }
+    };
+    if (window.AuthService && (window.scoutState.getState().settings?.pinLockEnabled !== false) && !window.AuthService.isPinUnlocked('leader')) {
+      window.AuthService.requirePin('leader', 'Remove Patrol Quartermaster Gear', run);
+      return;
+    }
+    run();
+  },
+
   renderItemCard(item) {
     const esc = window.Sanitizer ? window.Sanitizer.escapeHtml : (s => String(s || ''));
     const status = window.scoutState.getItemStatus(item);
     const req = item.requiredQuantity || item.minQuantity || 1;
     const shortage = Math.max(0, req - item.quantity);
+    const isOpen = this.expandedIds.has(item.id);
 
     let statusClass = 'status-ok';
     let cardHighlight = '';
@@ -620,35 +638,37 @@ const KitVM = {
     else if (status === 'Expiring Soon') { statusClass = 'status-expiring'; cardHighlight = 'card-low'; }
 
     return `
-      <div class="glass-card kit-item-card ${cardHighlight}">
+      <div class="glass-card kit-item-card kit-card-compact ${cardHighlight}">
         <div class="kit-item-header">
-          <span class="kit-item-cat">${esc(item.category)}</span>
+          <div style="flex:1; min-width:0;">
+            <span class="kit-item-cat">${esc(item.category)}</span>
+            <h4 class="kit-item-name" style="margin:0;">${esc(item.name)}</h4>
+          </div>
           <span class="status-pill ${statusClass}">${esc(status)}</span>
         </div>
 
-        <h4 class="kit-item-name">${esc(item.name)}</h4>
-
-        <div class="kit-item-meta-row">
-          <div><strong>Available:</strong> ${item.quantity} / ${req} ${esc(item.unit)}</div>
-          ${shortage > 0 ? `<div class="text-danger"><strong>Shortage:</strong> ${shortage} ${esc(item.unit)}</div>` : ''}
-          ${item.expiryDate ? `<div><strong>Exp:</strong> <span class="${status === 'Expired' ? 'text-danger font-bold' : ''}">${esc(item.expiryDate)}</span></div>` : ''}
-          <div><strong>Location:</strong> ${esc(item.location || 'Main Kit')}</div>
+        <div class="kit-item-meta-row" style="font-size:0.78rem; margin-bottom:0.35rem;">
+          <span><strong>Qty:</strong> ${item.quantity}/${req} ${esc(item.unit)}</span>
+          ${shortage > 0 ? `<span class="text-danger"><strong>-${shortage}</strong></span>` : ''}
+          ${item.expiryDate ? `<span>Exp: <strong class="${status === 'Expired' ? 'text-danger' : ''}">${esc(item.expiryDate)}</strong></span>` : ''}
+          <span>📍 ${esc(item.location || 'Main Kit')}</span>
         </div>
 
-        <div class="kit-purpose-box">
-          <div><strong>Purpose:</strong> ${esc(item.purpose || item.intendedUse || 'First aid supply')}</div>
-          ${item.howToUse ? `<div class="how-to-use-text"><strong>Safe Use:</strong> ${esc(item.howToUse)}</div>` : ''}
-          ${item.isMedicine ? `
-            <div class="med-audit-meta">
-              <div><strong>Storage:</strong> ${esc(item.storageInstructions || 'Room temp')}</div>
-              <div><strong>Age Limit:</strong> ${esc(item.ageRestrictions || 'Check label')}</div>
-              <div><strong>Allergy Warning:</strong> ${esc(item.allergyWarnings || 'None noted')}</div>
-              <div><strong>Parent Consent:</strong> ${esc(item.parentConsent || 'Required')} • <strong>Med Officer:</strong> ${esc(item.medOfficerApproval || 'Pending')}</div>
-              ${item.maxDailyDose ? `<div class="text-warning"><strong>⚠️ Max Dose:</strong> ${esc(item.maxDailyDose)}</div>` : ''}
-            </div>
-          ` : ''}
-          ${item.notes ? `<div class="text-muted" style="margin-top:4px;"><small>Note: ${esc(item.notes)}</small></div>` : ''}
-        </div>
+        ${isOpen ? `
+          <div class="kit-purpose-box" style="margin-bottom:0.4rem;">
+            <div><strong>Purpose:</strong> ${esc(item.purpose || item.intendedUse || 'First aid supply')}</div>
+            ${item.howToUse ? `<div class="how-to-use-text"><strong>Safe Use:</strong> ${esc(item.howToUse)}</div>` : ''}
+            ${item.isMedicine ? `
+              <div class="med-audit-meta">
+                <div><strong>Storage:</strong> ${esc(item.storageInstructions || 'Room temp')} • <strong>Age:</strong> ${esc(item.ageRestrictions || 'Check label')}</div>
+                <div><strong>Allergy:</strong> ${esc(item.allergyWarnings || 'None noted')}</div>
+                <div><strong>Consent:</strong> ${esc(item.parentConsent || 'Required')} • <strong>Med Officer:</strong> ${esc(item.medOfficerApproval || 'Pending')}</div>
+                ${item.maxDailyDose ? `<div class="text-warning"><strong>⚠️ Max Dose:</strong> ${esc(item.maxDailyDose)}</div>` : ''}
+              </div>
+            ` : ''}
+            ${item.notes ? `<div class="text-muted" style="margin-top:3px;"><small>Note: ${esc(item.notes)}</small></div>` : ''}
+          </div>
+        ` : ''}
 
         <div class="kit-item-actions">
           <div class="quantity-stepper">
@@ -657,7 +677,8 @@ const KitVM = {
             <button class="step-btn" aria-label="Increase quantity of ${esc(item.name)}" onclick="KitVM.stepQuantity('${esc(item.id)}', 1)">+</button>
           </div>
           <div class="btn-group-right">
-            <button class="btn btn-sm btn-outline" onclick="KitVM.openEditModal('${esc(item.id)}')">Edit</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.toggleDetails('${esc(item.id)}')">${isOpen ? '▴ Less' : 'ℹ️ Info'}</button>
+            <button class="btn btn-sm btn-outline" onclick="KitVM.openEditModal('${esc(item.id)}')">✏️</button>
             <button class="btn btn-sm btn-icon-danger" aria-label="Delete ${esc(item.name)}" onclick="KitVM.confirmDelete('${esc(item.id)}')">🗑️</button>
           </div>
         </div>

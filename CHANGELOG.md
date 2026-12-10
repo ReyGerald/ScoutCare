@@ -2,6 +2,24 @@
 
 All notable changes to **ScoutCare PH** are documented in this file using Semantic Versioning.
 
+## [1.6.0] - 5-Stage Expedition Lifecycle, Compact FA/Kit/Meds Redesign & Deep Bug Fixes
+### Added
+- **5-Stage Scout–Guardian–Captain Expedition Lifecycle (`TrailService.js`, `state.js`, `DashboardVM.js`, `TrailVM.js`):** Implemented full unified tracking across **Ready for Camp**, **On Expedition**, **At Checkpoint**, **Overdue**, and **Safely Returned**:
+  - **Scout:** Sees Readiness %, Active Hike, 1-tap Checkpoints + Checkpoint/Safe Return SMS, Overdue warnings, and Completion history.
+  - **Guardian:** Sees live Readiness %, Expedition Location & Latest Checkpoint Arrival, Auto Overdue Alert Banner, and Returned Summary for linked Scouts.
+  - **Captain / Scout Leader:** Sees per-Scout Eligibility badges, Authorized Routes, Checkpoint Arrivals, Troop-Wide Overdue Alerts, and PIN-protected **`🏁 Confirm Return`** roster close-out (`markLeaderRosterReturn()`).
+- **Interactive App Totals Explorer (`ProfileVM.js`):** Added live clickable 12-tile **"What's Inside ScoutCare PH (Live Totals)"** dashboard & modal explorer.
+
+### Changed (Compact Above-the-Fold UI Redesign)
+- **Compact First Aid (`FirstAidVM.js`):** Replaced stacked tall lesson walls with horizontal quick-pick Lesson Chips and compact **Steps / When 911 / Do & Don't** sub-tabs so lessons & quizzes fit comfortably on phone screens.
+- **Compact Kit & Patrol Gear (`KitVM.js`):** Added single slim readiness card, collapsible 1-line Medical Officer Policy `<details>`, inline +/- stock steppers, scannable 2-row cards with expandable `ℹ️ Info / ▾ Log` drawers, and added Patrol Gear Delete (`confirmDeleteGear`).
+- **Compact Medicine Reminders (`MedicineVM.js`):** Unified Adherence & Alarm card with a compact overdose safety ribbon and above-the-fold today's doses list.
+
+### Fixed
+- **30 Jamboree Candidate Venues Startup Crash (`visayasDirectory.js`, `TrailService.js`, `TrailVM.js`):** Added `getAnyTrailTargetById()` + province coordinates fallback so starting hikes or checking weather for any of the 78 sites succeeds cleanly.
+- **45+ Unstyled CSS Classes & Patrol Gear Search Icon Overlap (`styles.css`):** Added missing spacing, flex, dose-card, incident, quiz, video, badge, and `.search-box .input-search` padding styles.
+- **Non-Blocking Backup Error (`app.js`):** Replaced native blocking `alert()` on JSON backup error with `App.showToast(..., 'danger')`.
+
 ## [1.5.1] - Bug Fixes, Per-Scout Consent Sync & Responsive UI Polish
 ### Fixed
 - **SVG Island-to-Dropdown Province Sync (`ExpeditionMapVM.js`):** Fixed broken element lookup (`exp-province-select`) so tapping Visayas islands on the offline SVG map keeps the Province filter dropdown synchronized and escapes destination labels safely.
